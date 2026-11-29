@@ -1,0 +1,20 @@
+{
+  "files": {
+    "backlog.ports.json": {
+      "teamarnessRevision": "af7334ae60d1e2bd40d7973bea81ef2fc6b42197",
+      "sha256": "sha256:20c7e844d8ba667406e04108a11f6793581dbcc705ab261da749d0356484b820"
+    },
+    "conversations.ports.json": {
+      "teamarnessRevision": "af7334ae60d1e2bd40d7973bea81ef2fc6b42197",
+      "sha256": "sha256:d661d59027f2e30ad453897b02ac4d649fe944e9c7854262f568b14dcb7150da"
+    },
+    "documents.ports.json": {
+      "teamarnessRevision": "af7334ae60d1e2bd40d7973bea81ef2fc6b42197",
+      "sha256": "sha256:4c46a9a1a232ad78a202d2966eb2c7fcf59c9dc263ad2c9605f9246d568ec37e"
+    },
+    "exhibits.ports.json": {
+      "teamarnessRevision": "1ffe00db9f24a90be3bceabae54736ad891c55d7",
+      "sha256": "sha256:cfe589e35067bde04a77d6007bffab7da0f145146044ae76c75fb3392d8b0472"
+    }
+  }
+}

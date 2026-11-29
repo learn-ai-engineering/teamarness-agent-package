@@ -3488,6 +3488,22 @@ async fn schema_preparation_refuses_large_keys_before_model_or_dispatch() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn schema_preparation_charges_repeated_validator_definition_clones() {
+    // Four requests each reach one 100 KB definition. Their two inlined copies alone fit
+    // (about 800 KB); the validator's copy of the definition, charged per tool, does not.
+    let document = schema_preparation_document(
+        support::UNKNOWN,
+        1,
+        0,
+        json!({"type":"string","description":"s".repeat(100000)}),
+        4,
+    );
+    schema_preparation_refusal(vec![document]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn schema_preparation_does_not_charge_definitions_no_request_reaches() {
+    // Twelve tools beside a 100 KB definition only their responses reach. Charging it per
+    // validator would be 1.2 MB; no validator carries it, so the turn reaches the model.
     let mut document = schema_preparation_document(
         support::UNKNOWN,
         1,
@@ -3504,7 +3520,55 @@ async fn schema_preparation_charges_repeated_validator_definition_clones() {
         port["request"]["default"] = Value::Null;
         port["response"] = json!({"$ref":"#/$defs/d0"});
     }
-    schema_preparation_refusal(vec![document]).await;
+    let projected = support::project_document(document).await;
+    let data = tempfile::tempdir().unwrap();
+    let stub = StubEndpoint::start().await;
+    let roster = Roster::new();
+    let conversations = FakeConversations::new();
+    conversations
+        .catalog
+        .documents
+        .lock()
+        .unwrap()
+        .insert(support::UNKNOWN.into(), projected);
+    let mut fixture = start(data.path(), &roster, &conversations).await;
+    fixture.harness.activate().await.unwrap();
+    configure(&mut fixture.harness, &stub).await;
+    fixture
+        .harness
+        .request("agent.binding.set", json!({"principalId":AGENT_ID}))
+        .await
+        .unwrap();
+    fixture
+        .harness
+        .request(
+            "agent.packages.set",
+            json!({"contract":support::UNKNOWN,"enabled":true,"major":3}),
+        )
+        .await
+        .unwrap();
+    let answered = chat(&mut fixture.harness, "use the wide contract").await;
+    assert_eq!(answered.get("lastError"), None, "{answered}");
+    assert_eq!(answered["entries"][1]["content"], "Hello from Scout");
+    let requests = stub.requests();
+    let names: Vec<_> = requests[0].body["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|tool| tool["function"]["name"].as_str().unwrap().to_owned())
+        .collect();
+    assert!(
+        names.iter().any(|name| name == "survey__sample_read11"),
+        "{names:?}"
+    );
+    assert_eq!(
+        names
+            .iter()
+            .filter(|name| name.starts_with("survey__sample_read"))
+            .count(),
+        12
+    );
+    fixture.harness.shutdown().await.unwrap();
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

@@ -1,0 +1,175 @@
+{
+  "schemaVersion": 1,
+  "$defs": {
+    "snapshotRequest": {"type":"object","additionalProperties":false,"required":["snapshotId"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"}}},
+    "operationStatus": {"type":"object","additionalProperties":false,"required":["operationId","state"],"properties":{"operationId":{"$ref":"#/$defs/operationId"},"state":{"type":"string","enum":["captured","ready","admitted","committed","complete","cancelled"]},"recordId":{"$ref":"#/$defs/snapshotId"},"errorCode":{"type":"string","minLength":1,"maxLength":128}}},
+    "retentionRequest": {"type":"object","additionalProperties":false,"required":["snapshotId","operationId"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"operationId":{"$ref":"#/$defs/operationId"}}},
+    "archiveRequest": {"type":"object","additionalProperties":false,"required":["snapshotId","archived","operationId"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"archived":{"type":"boolean"},"operationId":{"$ref":"#/$defs/operationId"}}},
+    "continueRequest": {"type":"object","additionalProperties":false,"required":["snapshotId","exhibitId","expectedRevision","operationId"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"exhibitId":{"$ref":"#/$defs/exhibitId"},"incarnation":{"$ref":"#/$defs/incarnation"},"expectedRevision":{"type":"integer","minimum":0,"maximum":9223372036854775807},"operationId":{"$ref":"#/$defs/operationId"}}},
+    "contentStatus": {"type":"object","additionalProperties":false,"required":["snapshotId","locallyRemoved","ready","states"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"locallyRemoved":{"type":"boolean"},"ready":{"type":"boolean"},"states":{"type":"array","maxItems":49,"items":{"type":"object","additionalProperties":false,"required":["state","reason","count"],"properties":{"state":{"enum":["absent","waiting_for_key","queued","fetching","present","unavailable","failed"]},"reason":{"enum":["none","key_missing","no_peer","storage","integrity","capacity","cancelled"]},"count":{"type":"integer","minimum":1,"maximum":1000}}}}}},
+    "blobId": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "signingKey": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "projectionHighWater": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "snapshotId": {"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "snapshotSummary": {"type":"object","additionalProperties":false,"required":["snapshotId","rootId","exhibitId","title","orderKey","author","archived","locallyRemoved","conflict","historicalNewest","defaultVisible"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"rootId":{"$ref":"#/$defs/snapshotId"},"exhibitId":{"$ref":"#/$defs/exhibitId"},"title":{"$ref":"#/$defs/title"},"orderKey":{"type":"string","pattern":"^[0-9a-f]{82}$"},"author":{"$ref":"#/$defs/signingKey"},"archived":{"type":"boolean"},"locallyRemoved":{"type":"boolean"},"conflict":{"type":"boolean"},"historicalNewest":{"type":"boolean"},"defaultVisible":{"type":"boolean"}}},
+    "snapshotFile": {"type":"object","additionalProperties":false,"required":["path","blobId","sha256","size"],"properties":{"path":{"$ref":"#/$defs/path"},"blobId":{"$ref":"#/$defs/blobId"},"sha256":{"$ref":"#/$defs/sha256"},"size":{"type":"integer","minimum":0,"maximum":16777216}}},
+    "snapshotListQuery": {"type":"object","additionalProperties":false,"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"rootId":{"$ref":"#/$defs/snapshotId"},"showArchived":{"type":"boolean"},"before":{"type":"string","minLength":1,"maxLength":128}}},
+    "snapshotReadQuery": {"type":"object","additionalProperties":false,"required":["snapshotId"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"offset":{"type":"integer","minimum":0,"maximum":1000}}},
+    "snapshotPage": {"type":"object","additionalProperties":false,"required":["snapshots","highWater","showArchived"],"properties":{"snapshots":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/snapshotSummary"}},"highWater":{"$ref":"#/$defs/projectionHighWater"},"showArchived":{"type":"boolean"},"nextBefore":{"type":"string","minLength":1,"maxLength":128}}},
+    "snapshotManifest": {"type":"object","additionalProperties":false,"required":["snapshotId","rootId","exhibitId","title","orderKey","author","archived","locallyRemoved","conflict","historicalNewest","defaultVisible","entry","fileCount","files"],"properties":{"snapshotId":{"$ref":"#/$defs/snapshotId"},"rootId":{"$ref":"#/$defs/snapshotId"},"exhibitId":{"$ref":"#/$defs/exhibitId"},"title":{"$ref":"#/$defs/title"},"orderKey":{"type":"string","pattern":"^[0-9a-f]{82}$"},"author":{"$ref":"#/$defs/signingKey"},"archived":{"type":"boolean"},"locallyRemoved":{"type":"boolean"},"conflict":{"type":"boolean"},"historicalNewest":{"type":"boolean"},"defaultVisible":{"type":"boolean"},"entry":{"$ref":"#/$defs/path"},"fileCount":{"type":"integer","minimum":1,"maximum":1000},"files":{"type":"array","maxItems":256,"items":{"$ref":"#/$defs/snapshotFile"}},"baseId":{"$ref":"#/$defs/snapshotId"},"nextOffset":{"type":"integer","minimum":1,"maximum":1000}}},
+
+    "incarnation": {"type":"string","pattern":"^[0-9a-f]{32}$"},
+    "operationId": {"type":"string","pattern":"^[0-9a-f]{32}$"},
+    "historyCursor": {"type":"string","minLength":1,"maxLength":128},
+    "historyRequest": {"type":"object","additionalProperties":false,"required":["exhibitId"],"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"before":{"$ref":"#/$defs/historyCursor"}}},
+    "revisionRequest": {"type":"object","additionalProperties":false,"required":["exhibitId","incarnation","revision"],"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"incarnation":{"$ref":"#/$defs/incarnation"},"revision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"offset":{"type":"integer","minimum":0,"maximum":1000}}},
+    "restoreRequest": {"type":"object","additionalProperties":false,"required":["exhibitId","incarnation","sourceRevision","expectedRevision","operationId"],"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"incarnation":{"$ref":"#/$defs/incarnation"},"sourceRevision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"expectedRevision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"operationId":{"$ref":"#/$defs/operationId"}}},
+    "guardedDeleteRequest": {"type":"object","additionalProperties":false,"required":["exhibitId","incarnation","expectedRevision","operationId"],"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"incarnation":{"$ref":"#/$defs/incarnation"},"expectedRevision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"operationId":{"$ref":"#/$defs/operationId"}}},
+    "revisionSummary": {"type":"object","additionalProperties":false,"required":["revision","title","updatedAt","updatedBy","operation"],"properties":{"revision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"title":{"$ref":"#/$defs/title"},"updatedAt":{"$ref":"#/$defs/timestamp"},"updatedBy":{"$ref":"#/$defs/actor"},"operation":{"type":"string","enum":["update","restore","migration"]},"sourceRevision":{"type":"integer","minimum":1,"maximum":9223372036854775807}}},
+    "historyPage": {"type":"object","additionalProperties":false,"required":["incarnation","head","earliestRevision","highWater","revisions"],"properties":{"incarnation":{"$ref":"#/$defs/incarnation"},"head":{"type":"integer","minimum":1,"maximum":9223372036854775807},"earliestRevision":{"type":"integer","minimum":1,"maximum":9223372036854775807},"highWater":{"type":"integer","minimum":1,"maximum":9223372036854775807},"revisions":{"type":"array","maxItems":64,"items":{"$ref":"#/$defs/revisionSummary"}},"nextBefore":{"$ref":"#/$defs/historyCursor"}}},
+    "revisionManifest": {"type":"object","additionalProperties":false,"required":["exhibitId","title","entry","revision","updatedAt","updatedBy","fileCount","files","incarnation"],"properties":{"exhibitId":{"$ref":"#/$defs/exhibitId"},"title":{"$ref":"#/$defs/title"},"entry":{"$ref":"#/$defs/path"},"revision":{"$ref":"#/$defs/revision"},"updatedAt":{"$ref":"#/$defs/timestamp"},"updatedBy":{"$ref":"#/$defs/actor"},"fileCount":{"type":"integer","minimum":1,"maximum":1000},"files":{"type":"array","maxItems":256,"items":{"$ref":"#/$defs/file"}},"nextOffset":{"type":"integer","minimum":1,"maximum":1000},"incarnation":{"$ref":"#/$defs/incarnation"}}},
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "exhibitId": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "minLength": 1, "maxLength": 48 },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "path": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "revision": { "type": "integer", "minimum": 1 },
+    "expectedRevision": { "type": "integer", "minimum": 0 },
+    "timestamp": { "type": "string", "minLength": 1, "maxLength": 32 },
+    "actor": { "type": "object", "additionalProperties": false, "required": ["kind", "identity"], "properties": {
+      "kind": { "type": "string", "enum": ["person", "agent"] }, "identity": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+    } },
+    "count": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+    "missing": { "type": "object", "additionalProperties": false, "required": ["sha256", "chunks"], "properties": {
+      "sha256": { "$ref": "#/$defs/sha256" },
+      "chunks": { "oneOf": [
+        { "const": "all" },
+        { "type": "array", "maxItems": 128, "items": { "type": "integer", "minimum": 0, "maximum": 127 } }
+      ] }
+    } },
+    "summary": { "type": "object", "additionalProperties": false, "required": ["id", "title", "updatedAt", "kind", "revision"], "properties": {
+      "id": { "$ref": "#/$defs/exhibitId" }, "title": { "$ref": "#/$defs/title" }, "updatedAt": { "$ref": "#/$defs/timestamp" },
+      "kind": { "const": "draft" }, "revision": { "$ref": "#/$defs/revision" }
+    } },
+    "file": { "type": "object", "additionalProperties": false, "required": ["path", "sha256", "size", "mediaType"], "properties": {
+      "path": { "$ref": "#/$defs/path" }, "sha256": { "$ref": "#/$defs/sha256" },
+      "size": { "type": "integer", "minimum": 0, "maximum": 16777216 },
+      "mediaType": { "type": "string", "minLength": 1, "maxLength": 64 }
+    } },
+    "limits": { "type": "object", "additionalProperties": false,
+      "required": ["chunkBytes", "maxFileBytes", "maxTotalBytes", "maxFiles", "maxPathBytes", "maxIdChars", "maxTitleChars", "maxConcurrentPuts"],
+      "properties": {
+        "chunkBytes": { "type": "integer", "minimum": 1 }, "maxFileBytes": { "type": "integer", "minimum": 1 },
+        "maxTotalBytes": { "type": "integer", "minimum": 1 }, "maxFiles": { "type": "integer", "minimum": 1 },
+        "maxPathBytes": { "type": "integer", "minimum": 1 }, "maxIdChars": { "type": "integer", "minimum": 1 },
+        "maxTitleChars": { "type": "integer", "minimum": 1 }, "maxConcurrentPuts": { "type": "integer", "minimum": 1 }
+      } }
+  },
+  "contracts": [{
+    "identity": "dev.teamarness.exhibits", "major": 1, "minor": 3,
+    "description": "Author Exhibits: static multi-page websites (HTML, CSS, JavaScript, images, media, WebAssembly) that a Person views inside Teamarness. Store each file (file.write for text, file.put for binary), then create or replace a Draft that names them; read text back with file.text. Call runtime.guide first.",
+    "ports": [
+      {"name":"snapshot.status","kind":"query","description":"Passively query bounded aggregate content availability. No fetch or ownership change. unavailable means the current peer search found no holder; failed means storage, integrity or capacity failure, not permanent loss.","request":{"$ref":"#/$defs/snapshotRequest"},"response":{"$ref":"#/$defs/contentStatus"}},
+      {"name":"snapshot.archive","kind":"command","description":"Archive/unarchive one Snapshot as the Host-derived Person or bound Agent. Use a new operationId per deliberate action; exact retries preserve bytes and identity. Pending/admitted is unresolved, not completion. Archive never fetches or evicts content.","request":{"$ref":"#/$defs/archiveRequest"},"response":{"$ref":"#/$defs/operationStatus"}},
+      {"name":"snapshot.continue","kind":"command","description":"Copy complete verified bytes from a retained (including archived) Snapshot into a private local Draft without publishing. Removed sources require explicit Restore first. expectedRevision=0 and no incarnation creates; replacement requires both current incarnation and expected head, preserving history. Use a fresh operationId; exact successful retries return the original revision, even after deletion. Different Exhibit IDs start a new root when shared.","request":{"$ref":"#/$defs/continueRequest"},"response":{"type":"object","additionalProperties":false,"required":["revision"],"properties":{"revision":{"$ref":"#/$defs/revision"}}}},
+      {"name":"snapshot.remove","kind":"command","description":"Remove only this Installation retention, after closing Snapshot views. Shared metadata, peers, local Draft plaintext and sibling owners remain. Use a new operationId per deliberate action; a delayed retry never reverses a later policy.","request":{"$ref":"#/$defs/retentionRequest"},"response":{"$ref":"#/$defs/contentStatus"}},
+      {"name":"snapshot.restore","kind":"command","description":"Persist retained policy, reconcile its owner, then explicitly prefer fetch. Acknowledgment is not presence or peer delivery. Demand may remain unavailable/failed and recover with a later holder. Exact retries do not override newer policy.","request":{"$ref":"#/$defs/retentionRequest"},"response":{"$ref":"#/$defs/contentStatus"}},
+      {"name":"snapshot.list","kind":"query","description":"Read shared history without fetching or publishing, at most 64 summaries. before binds the exact filters and projected highWater. If projection or local policy changes, continuation is refused; restart after snapshots.changed. Conflicting roots remain distinct; defaultVisible is newest unarchived within each root. showArchived overrides this Installation preference for this query only.","request":{"$ref":"#/$defs/snapshotListQuery"},"response":{"$ref":"#/$defs/snapshotPage"}},
+      {"name":"snapshot.read","kind":"query","description":"Read one immutable Snapshot manifest at an exact snapshotId, at most 256 files per offset page. Does not fetch, retain, restore, or publish. Archived and locally removed manifests remain readable.","request":{"$ref":"#/$defs/snapshotReadQuery"},"response":{"$ref":"#/$defs/snapshotManifest"}},
+      {"name":"snapshots.changed","kind":"event","description":"Coalescible, payload-free shared state invalidation. Requery after every event and after reconnect; not a replayable history stream.","event":{"type":"object","additionalProperties":false,"properties":{}}},
+
+      {"name":"draft.history","kind":"query","description":"Read Installation-local revision history, newest first, at most 64 summaries. The cursor fixes incarnation and high-water; concurrent updates do not enter later pages. earliestRevision is the migration boundary, not lost history. Queries publish nothing.","request":{"$ref":"#/$defs/historyRequest"},"response":{"$ref":"#/$defs/historyPage"}},
+      {"name":"draft.revision.read","kind":"query","description":"Read an exact local incarnation and revision, at most 256 files from offset. Does not follow the current head, fetch, or publish. Deletion/recreation refuses old incarnations.","request":{"$ref":"#/$defs/revisionRequest"},"response":{"$ref":"#/$defs/revisionManifest"}},
+      {"name":"draft.restore","kind":"command","description":"Restore sourceRevision into a new local revision without erasing history or publishing. Requires incarnation and expectedRevision. Supply a fresh 32-hex operationId per deliberate command; exact retries return the original revision, even after deletion, without recreating content. Changed-payload reuse is refused.","request":{"$ref":"#/$defs/restoreRequest"},"response":{"type":"object","additionalProperties":false,"required":["revision"],"properties":{"revision":{"$ref":"#/$defs/revision"}}}},
+      { "name": "runtime.guide", "kind": "query", "description": "Read this first. Returns how to author an Exhibit as Markdown, plus the enforced limits, the allowed extensions with their media types (lowercase extensions only) and the Exhibit ID pattern. Exhibits bundle every file: no CDN or network, relative links only, one entry page, no workers or nested frames.",
+        "request": { "type": "object", "additionalProperties": false },
+        "response": { "type": "object", "additionalProperties": false, "required": ["markdown", "limits", "mediaTypes", "idPattern"], "properties": {
+          "markdown": { "type": "string", "minLength": 1, "maxLength": 16384 },
+          "limits": { "$ref": "#/$defs/limits" },
+          "mediaTypes": { "type": "object", "maxProperties": 64, "additionalProperties": { "type": "string", "minLength": 1, "maxLength": 64 } },
+          "idPattern": { "type": "string", "minLength": 1, "maxLength": 64 }
+        } }
+      },
+      { "name": "file.put", "kind": "command", "description": "Upload one chunk of a file named by its lowercase hex SHA-256 and size. data is standard base64 of exactly 131072 raw bytes, except the last chunk; chunkCount is ceil(size / 131072), or 1 for an empty file. Chunks are idempotent and may arrive in any order; complete is true once the file is verified and stored. Files over 16 MiB are refused (exhibits.too_large). Keep at most 4 calls in flight. After outcome_unknown, ask files.missing instead of guessing.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["sha256", "size", "chunkIndex", "chunkCount", "data"], "properties": {
+          "sha256": { "$ref": "#/$defs/sha256" }, "size": { "$ref": "#/$defs/count" },
+          "chunkIndex": { "$ref": "#/$defs/count" }, "chunkCount": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "data": { "type": "string", "maxLength": 174764 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["complete"], "properties": { "complete": { "type": "boolean" } } }
+      },
+      { "name": "file.write", "kind": "command", "description": "Store one whole text file (HTML, CSS, JavaScript, SVG, JSON, Markdown) by sending its content as text, at most 98304 bytes of UTF-8 (exhibits.too_large otherwise; split larger files). Control characters other than tab and line breaks fail with exhibits.not_text. Returns its sha256 and size: pass that sha256 with the file's path to draft.update. Never compute hashes or base64 yourself. Repeating the same text is safe. Use file.put only for binary files or when a program computes the hash.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["text"], "properties": {
+          "text": { "type": "string", "maxLength": 98304 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["sha256", "size"], "properties": {
+          "sha256": { "$ref": "#/$defs/sha256" }, "size": { "type": "integer", "minimum": 0, "maximum": 98304 }
+        } }
+      },
+      { "name": "files.missing", "kind": "query", "description": "Report which of up to 256 files are not yet stored completely: chunks is \"all\" when nothing was received, or the chunk indices to send. Files already stored are left out, so an empty list means every file is present. Use it before uploading, to skip files another Exhibit already stored, and to resume after an uncertain file.put.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["sha256s"], "properties": {
+          "sha256s": { "type": "array", "minItems": 1, "maxItems": 256, "items": { "$ref": "#/$defs/sha256" } }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["missing"], "properties": {
+          "missing": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/missing" } }
+        } }
+      },
+      { "name": "draft.update", "kind": "command", "description": "Create the Draft exhibitId, or replace its title, entry page and complete file list atomically, and return the new revision. Every file must be uploaded first; otherwise exhibits.missing_files names them. Pass expectedRevision (0 for a new Draft) to avoid overwriting another update: exhibits.revision_conflict carries the current revision. Other refusals: exhibits.invalid_id, invalid_title, invalid_path, type_refused, too_large.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["exhibitId", "title", "entry", "files"], "properties": {
+          "exhibitId": { "$ref": "#/$defs/exhibitId" }, "title": { "$ref": "#/$defs/title" }, "entry": { "$ref": "#/$defs/path" },
+          "files": { "type": "array", "minItems": 1, "maxItems": 1100, "items": { "type": "object", "additionalProperties": false, "required": ["path", "sha256"], "properties": {
+            "path": { "$ref": "#/$defs/path" }, "sha256": { "$ref": "#/$defs/sha256" }
+          } } },
+          "expectedRevision": { "$ref": "#/$defs/expectedRevision" }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["revision"], "properties": { "revision": { "$ref": "#/$defs/revision" } } }
+      },
+      { "name": "exhibit.list", "kind": "query", "description": "List Exhibits newest first by last update, at most 64 per page. Pass nextBefore back as before for the next page; it is absent on the last page. Every Exhibit is a Draft in this version.",
+        "request": { "type": "object", "additionalProperties": false, "properties": {
+          "before": { "type": "string", "minLength": 1, "maxLength": 128 }, "limit": { "type": "integer", "minimum": 1, "maximum": 64 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["exhibits"], "properties": {
+          "exhibits": { "type": "array", "maxItems": 64, "items": { "$ref": "#/$defs/summary" } },
+          "nextBefore": { "type": "string", "minLength": 1, "maxLength": 128 }
+        } }
+      },
+      { "name": "exhibit.read", "kind": "query", "description": "Read a Draft's title, entry page, revision, who last updated it (person or agent) and files (path, sha256, size, mediaType), sorted by path, 500 files per page; pass nextOffset back as offset for the next page. Read a text file's content with file.text, and binary bytes with file.read. Unknown IDs fail with exhibits.not_found.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["exhibitId"], "properties": {
+          "exhibitId": { "$ref": "#/$defs/exhibitId" }, "offset": { "type": "integer", "minimum": 0, "maximum": 1000 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["exhibitId", "title", "entry", "revision", "updatedAt", "updatedBy", "fileCount", "files"], "properties": {
+          "exhibitId": { "$ref": "#/$defs/exhibitId" }, "title": { "$ref": "#/$defs/title" }, "entry": { "$ref": "#/$defs/path" },
+          "revision": { "$ref": "#/$defs/revision" }, "updatedAt": { "$ref": "#/$defs/timestamp" },
+          "updatedBy": { "$ref": "#/$defs/actor" },
+          "fileCount": { "type": "integer", "minimum": 1, "maximum": 1000 },
+          "files": { "type": "array", "maxItems": 500, "items": { "$ref": "#/$defs/file" } },
+          "nextOffset": { "type": "integer", "minimum": 1, "maximum": 1000 }
+        } }
+      },
+      { "name": "file.read", "kind": "query", "description": "Read one 131072-byte chunk of a stored file as standard base64, with the file's chunkCount, for binary files or a program that decodes base64. Read text files with file.text instead. Files not stored completely fail with exhibits.not_found.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["sha256", "chunkIndex"], "properties": {
+          "sha256": { "$ref": "#/$defs/sha256" }, "chunkIndex": { "type": "integer", "minimum": 0, "maximum": 127 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["data", "chunkCount"], "properties": {
+          "data": { "type": "string", "maxLength": 174764 }, "chunkCount": { "type": "integer", "minimum": 1, "maximum": 128 }
+        } }
+      },
+      { "name": "file.text", "kind": "query", "description": "Read a stored text file (HTML, CSS, JavaScript, SVG, JSON, Markdown) as plain UTF-8 text, so you can revise content you did not keep. Returns at most maxBytes bytes (default 8192, at most 98304) from offset (default 0), ending on a character boundary, with the file's size; nextOffset is present while more text remains: pass it back as offset. Take each file's sha256 from exhibit.read. Binary content fails with exhibits.not_text (use file.read); files not stored completely fail with exhibits.not_found.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["sha256"], "properties": {
+          "sha256": { "$ref": "#/$defs/sha256" },
+          "offset": { "type": "integer", "minimum": 0, "maximum": 16777216 },
+          "maxBytes": { "type": "integer", "minimum": 4, "maximum": 98304 }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["text", "size"], "properties": {
+          "text": { "type": "string", "maxLength": 98304 }, "size": { "type": "integer", "minimum": 0, "maximum": 16777216 },
+          "nextOffset": { "type": "integer", "minimum": 1, "maximum": 16777216 }
+        } }
+      },
+      { "name": "draft.delete", "kind": "command", "description": "Delete a Draft; deleted is false when it did not exist, so a repeat is safe. Pass expectedRevision to refuse deleting an update you have not seen (exhibits.revision_conflict). Its files stay stored for 24 hours, so recreating it soon needs no upload.",
+        "request": { "type": "object", "additionalProperties": false, "required": ["exhibitId"], "properties": {
+          "exhibitId": { "$ref": "#/$defs/exhibitId" }, "expectedRevision": { "$ref": "#/$defs/expectedRevision" }
+        } },
+        "response": { "type": "object", "additionalProperties": false, "required": ["deleted"], "properties": { "deleted": { "type": "boolean" } } }
+      }
+    ]
+  }]
+}

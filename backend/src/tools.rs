@@ -12,7 +12,7 @@
 //! text the system message carries; guide and skill bodies are read on request, never inlined.
 //! [`TurnTools`] builds both from the same inputs and runs a chat or reply turn over them.
 
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::future::Future;
 
@@ -103,7 +103,7 @@ pub fn tool_name(identity: &str, port: &str) -> Result<String, LoadError> {
 /// inside of, is nested more than [`MAX_INLINE_DEPTH`] deep, or exceeds the private
 /// preparation node/byte allowance.
 pub fn inline_refs(schema: &Value, defs: &Map<String, Value>) -> Result<Value, LoadError> {
-    PreparationBudget::default().expanded(schema, defs, &mut Vec::new())?;
+    PreparationBudget::default().expanded(schema, defs, &mut Vec::new(), &mut BTreeSet::new())?;
     inline(schema, defs, &mut Vec::new())
 }
 
@@ -115,7 +115,9 @@ const MAX_PREPARATION_BYTES: usize = 1024 * 1024;
 /// UTF-8 strings, and 128 bytes per object entry (key storage plus map allocation overhead).
 /// This is an allocation-work allowance, not a measurement of allocator/validator peak RSS.
 /// One allowance covers all tools/contracts, both parameter copies and each validator's
-/// original request/full definitions. Neither successful tools nor references reset it.
+/// original request and the definitions that request reaches. Definitions no request reaches
+/// cost nothing, so the charge grows with the ports and definitions in use, not their product.
+/// Neither successful tools nor references reset it.
 #[derive(Default)]
 struct PreparationBudget {
     nodes: usize,
@@ -170,11 +172,13 @@ impl PreparationBudget {
         Ok(())
     }
 
+    /// Charges one inlined copy of `schema`, adding every definition it reaches to `reached`.
     fn expanded(
         &mut self,
         schema: &Value,
         defs: &Map<String, Value>,
         open: &mut Vec<String>,
+        reached: &mut BTreeSet<String>,
     ) -> Result<(), LoadError> {
         self.value(schema)?;
         match schema {
@@ -182,12 +186,13 @@ impl PreparationBudget {
                 for (key, value) in fields {
                     self.key(key)?;
                     if key != "$ref" {
-                        self.expanded(value, defs, open)?;
+                        self.expanded(value, defs, open, reached)?;
                     }
                 }
                 if let Some(reference) = fields.get("$ref") {
                     // Charge reference processing and both decoding passes before allocating
-                    // decoded names here or in inline. The stack is at most depth eight.
+                    // decoded names here, in `reached` or in inline. The stack is at most
+                    // depth eight.
                     self.original(reference)?;
                     if let Some(text) = reference.as_str() {
                         for _ in 0..4 {
@@ -196,8 +201,11 @@ impl PreparationBudget {
                     }
                     let target = reference_target(reference)?;
                     let definition = checked_definition(&target, defs, open)?;
+                    if !reached.contains(&target) {
+                        reached.insert(target.clone());
+                    }
                     open.push(target);
-                    self.expanded(definition, defs, open)?;
+                    self.expanded(definition, defs, open, reached)?;
                     open.pop();
                     if fields.len() > 1 {
                         self.key("allOf")?;
@@ -208,7 +216,7 @@ impl PreparationBudget {
             }
             Value::Array(items) => {
                 for item in items {
-                    self.expanded(item, defs, open)?;
+                    self.expanded(item, defs, open, reached)?;
                 }
                 Ok(())
             }
@@ -216,40 +224,64 @@ impl PreparationBudget {
         }
     }
 
-    fn toolset(&mut self, usable: &[UsableContract]) -> Result<(), LoadError> {
-        for contract in usable {
-            for port in &contract.ports {
-                if port.kind == PortKind::Event || port.event.is_some() {
-                    continue;
-                }
-                // Bound descriptions and the two ToolDefinition copies as well.
-                for _ in 0..2 {
-                    self.charge(0, port.description.len())?;
-                    self.charge(0, contract.identity.len())?;
-                    self.charge(0, port.name.len())?;
-                }
-                let request = port.request.as_ref().ok_or_else(|| {
-                    LoadError(format!(
-                        "{}/{} has no request schema",
-                        contract.identity, port.name
-                    ))
-                })?;
-                // PortTools owns one copy; Toolset::for_turn clones the definitions once.
-                for _ in 0..2 {
-                    self.expanded(request, &contract.defs, &mut Vec::new())?;
-                }
-                self.original(request)?;
-                self.key("$defs")?;
-                self.charge(1, std::mem::size_of::<Value>())?;
-                self.fields(&contract.defs)?;
-                if !request.is_object() {
-                    self.key("allOf")?;
-                    self.charge(2, 2 * std::mem::size_of::<Value>())?;
+    /// Charges every tool of `usable`, in [`tool_ports`] order, and returns the names of the
+    /// definitions each tool's request reaches: its validator gets exactly those.
+    fn toolset(&mut self, usable: &[UsableContract]) -> Result<Vec<BTreeSet<String>>, LoadError> {
+        let mut plan = Vec::new();
+        for (contract, port) in tool_ports(usable) {
+            // Bound descriptions and the two ToolDefinition copies as well.
+            for _ in 0..2 {
+                self.charge(0, port.description.len())?;
+                self.charge(0, contract.identity.len())?;
+                self.charge(0, port.name.len())?;
+            }
+            let request = request_schema(contract, port)?;
+            // PortTools owns one copy; Toolset::for_turn clones the definitions once.
+            let mut reached = BTreeSet::new();
+            for _ in 0..2 {
+                self.expanded(request, &contract.defs, &mut Vec::new(), &mut reached)?;
+            }
+            self.original(request)?;
+            self.key("$defs")?;
+            self.charge(1, std::mem::size_of::<Value>())?;
+            for name in &reached {
+                self.key(name)?;
+                // Present: the expansion above found it.
+                if let Some(definition) = contract.defs.get(name) {
+                    self.original(definition)?;
                 }
             }
+            if !request.is_object() {
+                self.key("allOf")?;
+                self.charge(2, 2 * std::mem::size_of::<Value>())?;
+            }
+            plan.push(reached);
         }
-        Ok(())
+        Ok(plan)
     }
+}
+
+/// Every command and query of `usable`, in order. Events are never tools.
+fn tool_ports(usable: &[UsableContract]) -> impl Iterator<Item = (&UsableContract, &CatalogPort)> {
+    usable.iter().flat_map(|contract| {
+        contract
+            .ports
+            .iter()
+            .filter(|port| port.kind != PortKind::Event && port.event.is_none())
+            .map(move |port| (contract, port))
+    })
+}
+
+fn request_schema<'a>(
+    contract: &UsableContract,
+    port: &'a CatalogPort,
+) -> Result<&'a Value, LoadError> {
+    port.request.as_ref().ok_or_else(|| {
+        LoadError(format!(
+            "{}/{} has no request schema",
+            contract.identity, port.name
+        ))
+    })
 }
 
 fn reference_target(reference: &Value) -> Result<String, LoadError> {
@@ -426,42 +458,39 @@ impl<P: PortCaller> PortTools<P> {
     /// A port has no valid tool name, two ports share one, or a request schema cannot be
     /// written out or compiled within the shared preparation allowance.
     pub fn new(usable: &[UsableContract], ports: P) -> Result<Self, LoadError> {
-        PreparationBudget::default().toolset(usable)?;
+        let plan = PreparationBudget::default().toolset(usable)?;
         let mut definitions = Vec::new();
         let mut tools = HashMap::new();
-        for contract in usable {
-            for port in &contract.ports {
-                if port.kind == PortKind::Event || port.event.is_some() {
-                    continue;
-                }
-                let name = tool_name(&contract.identity, &port.name)?;
-                let request = port.request.as_ref().ok_or_else(|| {
-                    LoadError(format!(
-                        "{}/{} has no request schema",
-                        contract.identity, port.name
-                    ))
-                })?;
-                let parameters = inline(request, &contract.defs, &mut Vec::new())
-                    .map_err(|LoadError(cause)| LoadError(format!("{name}: {cause}")))?;
-                let validator = compile(request, &contract.defs)
-                    .map_err(|cause| LoadError(format!("{name}: {cause}")))?;
-                let tool = PortTool {
-                    contract: contract.identity.clone(),
-                    major: contract.major,
-                    alias: alias(&contract.identity).to_owned(),
-                    port: port.name.clone(),
-                    kind: port.kind,
-                    validator,
-                };
-                if tools.insert(name.clone(), tool).is_some() {
-                    return Err(LoadError(format!("tool name {name} is used twice")));
-                }
-                definitions.push(ToolDefinition {
-                    name,
-                    description: port.description.clone(),
-                    parameters,
-                });
+        for ((contract, port), reached) in tool_ports(usable).zip(plan) {
+            let name = tool_name(&contract.identity, &port.name)?;
+            let request = request_schema(contract, port)?;
+            let parameters = inline(request, &contract.defs, &mut Vec::new())
+                .map_err(|LoadError(cause)| LoadError(format!("{name}: {cause}")))?;
+            let reached: Map<String, Value> = reached
+                .into_iter()
+                .filter_map(|name| {
+                    let definition = contract.defs.get(&name)?.clone();
+                    Some((name, definition))
+                })
+                .collect();
+            let validator =
+                compile(request, reached).map_err(|cause| LoadError(format!("{name}: {cause}")))?;
+            let tool = PortTool {
+                contract: contract.identity.clone(),
+                major: contract.major,
+                alias: alias(&contract.identity).to_owned(),
+                port: port.name.clone(),
+                kind: port.kind,
+                validator,
+            };
+            if tools.insert(name.clone(), tool).is_some() {
+                return Err(LoadError(format!("tool name {name} is used twice")));
             }
+            definitions.push(ToolDefinition {
+                name,
+                description: port.description.clone(),
+                parameters,
+            });
         }
         Ok(Self {
             ports,
@@ -471,13 +500,13 @@ impl<P: PortCaller> PortTools<P> {
     }
 }
 
-/// Compiles `request` with the document's `$defs` attached at its root, so its local
-/// references resolve. Remote references are refused: no resolver fetches anything.
-fn compile(request: &Value, defs: &Map<String, Value>) -> Result<Validator, String> {
+/// Compiles `request` with `defs`, the definitions it reaches, attached at its root, so its
+/// local references resolve. Remote references are refused: no resolver fetches anything.
+fn compile(request: &Value, defs: Map<String, Value>) -> Result<Validator, String> {
     let schema = match request {
         Value::Object(fields) => {
             let mut fields = fields.clone();
-            fields.insert("$defs".into(), Value::Object(defs.clone()));
+            fields.insert("$defs".into(), Value::Object(defs));
             Value::Object(fields)
         }
         other => json!({"$defs": defs, "allOf": [other]}),
@@ -1113,6 +1142,185 @@ mod tests {
         );
         assert!(budget.nodes < 4096);
         assert!(budget.bytes < 768 * 1024);
+    }
+
+    /// Real contracts, copied by `scripts/refresh-catalog.mjs --headroom`: Backlog, Conversations
+    /// and Documents from Host `main`, Exhibits 1.3 from `exhibit-sharing`. Test-only.
+    const HEADROOM: [&str; 4] = [
+        include_str!("../catalog/headroom/backlog.ports.json"),
+        include_str!("../catalog/headroom/conversations.ports.json"),
+        include_str!("../catalog/headroom/documents.ports.json"),
+        include_str!("../catalog/headroom/exhibits.ports.json"),
+    ];
+
+    fn headroom(text: &str) -> Vec<UsableContract> {
+        parse_document(text)
+            .unwrap()
+            .iter()
+            .map(UsableContract::from)
+            .collect()
+    }
+
+    /// Node visits and allocation-work bytes that preparing `usable` charges.
+    fn usage(usable: &[UsableContract]) -> (usize, usize) {
+        let mut budget = PreparationBudget::default();
+        budget.toolset(usable).unwrap();
+        (budget.nodes, budget.bytes)
+    }
+
+    #[test]
+    fn four_real_contracts_use_at_most_half_the_allowance() {
+        // Every port, withheld ones included, so this over-counts what a turn is offered.
+        let everything: Vec<_> = HEADROOM.iter().flat_map(|text| headroom(text)).collect();
+        assert_eq!(everything.len(), 4);
+        let (nodes, bytes) = usage(&everything);
+        println!(
+            "four real contracts: {nodes} node visits ({}%), {bytes} bytes ({}%)",
+            nodes * 100 / MAX_PREPARATION_NODES,
+            bytes * 100 / MAX_PREPARATION_BYTES
+        );
+        assert!(nodes <= MAX_PREPARATION_NODES / 2, "{nodes} node visits");
+        assert!(bytes <= MAX_PREPARATION_BYTES / 2, "{bytes} bytes");
+        let tools = PortTools::new(&everything, FakePorts::ok()).expect("the four load");
+        assert!(tools.definitions().len() > 30);
+    }
+
+    /// `count` query ports whose requests each reference `item`, which references `leaf`, with
+    /// `unused` more definitions no request reaches.
+    fn referencing_contract(identity: &str, count: usize, unused: usize) -> UsableContract {
+        let mut contract = budget_contract(
+            identity,
+            json!({"type":"object","properties":{"item":{"$ref":"#/$defs/item"}}}),
+            count,
+        );
+        contract.defs.insert(
+            "item".into(),
+            json!({"type":"object","properties":{"leaf":{"$ref":"#/$defs/leaf"}}}),
+        );
+        contract
+            .defs
+            .insert("leaf".into(), json!({"type":"string","maxLength":8}));
+        for index in 0..unused {
+            contract.defs.insert(
+                format!("unused{index}"),
+                json!({"type":"string","description":"x".repeat(200)}),
+            );
+        }
+        contract
+    }
+
+    #[test]
+    fn cost_grows_with_what_is_added() {
+        let added = referencing_contract("dev.example.added", 3, 0);
+        let alone = usage(std::slice::from_ref(&added));
+        // The cost of what is added does not depend on how many tools are already there.
+        for existing in [1, 10] {
+            let base = referencing_contract("dev.example.base", existing, 4);
+            let before = usage(std::slice::from_ref(&base));
+            let after = usage(&[base, added.clone()]);
+            assert_eq!((after.0 - before.0, after.1 - before.1), alone);
+        }
+        // Definitions no request reaches cost nothing, however many tools there are.
+        for count in [1, 10] {
+            assert_eq!(
+                usage(&[referencing_contract("dev.example.unused", count, 50)]),
+                usage(&[referencing_contract("dev.example.unused", count, 0)])
+            );
+        }
+        // So with real contracts: adding Exhibits 1.3 costs what Exhibits 1.3 costs alone.
+        let others: Vec<_> = HEADROOM[..3]
+            .iter()
+            .flat_map(|text| headroom(text))
+            .collect();
+        let exhibits = headroom(HEADROOM[3]);
+        let before = usage(&others);
+        let after = usage(&[others, exhibits.clone()].concat());
+        assert_eq!((after.0 - before.0, after.1 - before.1), usage(&exhibits));
+    }
+
+    #[test]
+    fn unreferenced_definitions_fit_but_a_referenced_oversized_one_does_not() {
+        // 30 tools beside one 100 KB definition none of them reaches.
+        let mut contract = budget_contract("dev.example.budget", json!({"type":"object"}), 30);
+        contract.defs.insert(
+            "huge".into(),
+            json!({"type":"string","description":"s".repeat(100_000)}),
+        );
+        assert!(PortTools::new(&[contract], FakePorts::ok()).is_ok());
+
+        // One tool that reaches a 400 KB definition: two inlined copies plus the validator's.
+        let mut contract = budget_contract(
+            "dev.example.budget",
+            json!({"type":"object","properties":{"x":{"$ref":"#/$defs/huge"}}}),
+            1,
+        );
+        contract.defs.insert(
+            "huge".into(),
+            json!({"type":"string","description":"s".repeat(400_000)}),
+        );
+        let ports = FakePorts::ok();
+        assert_eq!(
+            PortTools::new(&[contract], ports.clone()).err().unwrap().0,
+            "schema preparation byte budget exceeded"
+        );
+        assert!(ports.calls().is_empty());
+    }
+
+    #[tokio::test]
+    async fn validator_refuses_invalid_nested_definition_arguments() {
+        let mut contract = budget_contract(
+            "dev.example.nested",
+            json!({
+                "type":"object","additionalProperties":false,"required":["files"],
+                "properties":{"files":{"type":"array","items":{"$ref":"#/$defs/file"}}}
+            }),
+            1,
+        );
+        contract.defs.insert(
+            "file".into(),
+            json!({
+                "type":"object","additionalProperties":false,"required":["sha256"],
+                "properties":{"sha256":{"$ref":"#/$defs/sha256"}}
+            }),
+        );
+        contract.defs.insert(
+            "sha256".into(),
+            json!({"type":"string","pattern":"^[0-9a-f]{4}$"}),
+        );
+        // A definition no request reaches changes nothing.
+        contract
+            .defs
+            .insert("unused".into(), json!({"type":"string"}));
+        let ports = FakePorts::ok();
+        let tools = PortTools::new(&[contract], ports.clone()).unwrap();
+        let cancel = CancellationToken::new();
+        for arguments in [
+            r#"{"files":[{"sha256":"zzzz"}]}"#,
+            r#"{"files":[{"sha256":"abcd"},{"sha256":"abc"}]}"#,
+            r#"{"files":[{}]}"#,
+            r#"{"files":[{"sha256":"abcd","extra":1}]}"#,
+        ] {
+            let outcome = tools
+                .run(&call("nested__sample_read", arguments), &cancel)
+                .await;
+            assert_eq!(
+                content(&outcome)["error"],
+                TOOL_ARGUMENTS_INVALID,
+                "{arguments}"
+            );
+        }
+        assert!(ports.calls().is_empty());
+        let outcome = tools
+            .run(
+                &call(
+                    "nested__sample_read",
+                    r#"{"files":[{"sha256":"abcd"},{"sha256":"0123"}]}"#,
+                ),
+                &cancel,
+            )
+            .await;
+        assert_eq!(content(&outcome), json!({"ok": true}));
+        assert_eq!(ports.calls().len(), 1);
     }
 
     #[test]
