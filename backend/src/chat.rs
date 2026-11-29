@@ -324,9 +324,9 @@ impl ChatCell {
         self.sender.subscribe()
     }
 
-    /// Changes the session and publishes the result under the same lock, in mutation order.
-    /// Applies `change` and publishes the resulting view once, under a higher revision, when it
-    /// differs from the last published one. Returns the view either way.
+    /// Applies `change` and, under the same lock and in mutation order, publishes the resulting
+    /// view under a higher revision when it differs from the last published one. Returns the
+    /// view either way.
     pub fn update<T>(&self, change: impl FnOnce(&mut ChatSession) -> T) -> (T, ChatView) {
         let mut session = self.lock();
         let result = change(&mut session);
