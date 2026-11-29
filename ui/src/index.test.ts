@@ -40,12 +40,20 @@ function fakeBackend(input?: {
   holdDraftGet?: Promise<void>;
   /** Every `agent.chat.send` fails with this code. */
   refuseSend?: string;
+  /** Every `agent.chat.send` takes its view at once but answers only after this. */
+  holdSend?: Promise<void>;
 }) {
   let settings = defaults();
   let hasKey = false;
   let status: Status = input?.status ?? { state: "unconfigured" };
   const candidates = input?.candidates ?? [{ principalId: AGENT_ID, name: "Scout", bound: false }];
-  let chat: Chat = { entries: [], pending: false };
+  let revision = 0;
+  let chat: Chat = { entries: [], pending: false, revision };
+  /** The next view, under a higher revision, as the Backend publishes every change. */
+  const next = (view: Omit<Chat, "revision">): Chat => {
+    revision += 1;
+    return { ...view, revision };
+  };
   let packages: PackageView[] = input?.packages ?? [];
   let packageGets = 0;
   let draft = input?.draft ?? "";
@@ -99,7 +107,7 @@ function fakeBackend(input?: {
         draft = (payload as { text: string }).text;
         return {};
       },
-      "agent.chat.send": (payload) => {
+      "agent.chat.send": async (payload) => {
         if (input?.refuseSend) throw createPackageRequestError({ stage: "ui", packageError: { code: input.refuseSend, retryable: true } });
         if (status.state === "unconfigured") {
           throw createPackageRequestError({ stage: "ui", packageError: { code: "agent.not_configured" } });
@@ -108,11 +116,13 @@ function fakeBackend(input?: {
           throw createPackageRequestError({ stage: "ui", packageError: { code: "agent.chat_busy", retryable: true } });
         }
         const content = (payload as { content: string }).content;
-        chat = { entries: [...chat.entries, { id: chat.entries.length + 1, role: "user", content }], pending: true };
-        return chat;
+        chat = next({ entries: [...chat.entries, { id: chat.entries.length + 1, role: "user", content }], pending: true });
+        const response = chat;
+        await input?.holdSend;
+        return response;
       },
       "agent.chat.clear": () => {
-        chat = { entries: [], pending: false };
+        chat = next({ entries: [], pending: false });
         return chat;
       },
       "agent.packages.get": async () => {
@@ -141,10 +151,20 @@ function fakeBackend(input?: {
   });
   /** What the Backend publishes when the model answers the turn in flight. */
   const reply = async (content: string): Promise<void> => {
-    chat = { entries: [...chat.entries, { id: chat.entries.length + 1, role: "assistant", content }], pending: false };
+    chat = next({ entries: [...chat.entries, { id: chat.entries.length + 1, role: "assistant", content }], pending: false });
     await fake.emit("agent.chat.changes", chat satisfies PackageValue);
   };
-  return { fake, client: fake.client, reply, draft: () => draft, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
+  /** What the Backend publishes when the turn in flight fails. */
+  const failTurn = async (code: string): Promise<void> => {
+    chat = next({ entries: chat.entries, pending: false, lastError: { code, retryable: false } });
+    await fake.emit("agent.chat.changes", chat satisfies PackageValue);
+  };
+  /** Publishes `view` under the next revision, as an out-of-band Backend change. */
+  const publish = async (view: Omit<Chat, "revision">): Promise<void> => {
+    chat = next(view);
+    await fake.emit("agent.chat.changes", chat satisfies PackageValue);
+  };
+  return { fake, client: fake.client, reply, failTurn, publish, draft: () => draft, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
 }
 
 function lastState(states: AgentUiState[]): AgentUiState {
@@ -210,11 +230,11 @@ describe("Agent Package UI controller", () => {
     ]);
     expect(lastState(states).settings).toBeNull();
     expect(lastState(states).packages).toBeNull();
-    expect(lastState(states).chat).toEqual({ entries: [], pending: false });
+    expect(lastState(states).chat).toEqual({ entries: [], pending: false, revision: 0 });
 
     await fake.emit("agent.status.changes", { state: "no_agent" });
     expect(lastState(states).status).toEqual({ state: "no_agent" });
-    await fake.emit("agent.chat.changes", { entries: [{ id: 1, role: "user", content: "hi" }], pending: true });
+    await fake.emit("agent.chat.changes", { entries: [{ id: 1, role: "user", content: "hi" }], pending: true, revision: 1 });
     expect(lastState(states).chat?.pending).toBe(true);
     controller.dispose();
   });
@@ -272,7 +292,7 @@ describe("Agent Package UI controller", () => {
     await controller.start();
 
     expect(await controller.sendChat("hello")).toBe(true);
-    expect(lastState(states).chat).toEqual({ entries: [{ id: 1, role: "user", content: "hello" }], pending: true });
+    expect(lastState(states).chat).toEqual({ entries: [{ id: 1, role: "user", content: "hello" }], pending: true, revision: 1 });
     expect(await controller.sendChat("again")).toBe(false);
     expect(lastState(states).chatError).toBe("Wait for the current reply before sending another message.");
     expect(lastState(states).error).toBeUndefined();
@@ -282,9 +302,48 @@ describe("Agent Package UI controller", () => {
     expect(lastState(states).chat?.pending).toBe(false);
 
     await controller.clearChat();
-    expect(lastState(states).chat).toEqual({ entries: [], pending: false });
+    expect(lastState(states).chat).toEqual({ entries: [], pending: false, revision: 3 });
     expect(lastState(states).chatError).toBeUndefined();
     expect(fake.calls.filter((call) => call.operation === "agent.chat.send")).toHaveLength(2);
+    controller.dispose();
+  });
+
+  it("shows a turn that fails before the send answers, and clears responding", async () => {
+    let release = (): void => undefined;
+    const holdSend = new Promise<void>((resolve) => { release = resolve; });
+    const { client, failTurn } = fakeBackend({ status: { state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } }, holdSend });
+    const states: AgentUiState[] = [];
+    const controller = createAgentController(client, (state) => { states.push(state); }, "main");
+    await controller.start();
+
+    const sent = controller.sendChat("hello");
+    // The turn fails at once, and its change arrives before the send's own answer.
+    await failTurn("agent.tool_unavailable");
+    release();
+    expect(await sent).toBe(true);
+    const chat = lastState(states).chat;
+    expect(chat?.pending).toBe(false);
+    expect(chat?.lastError).toEqual({ code: "agent.tool_unavailable", retryable: false });
+    expect(chat?.entries).toEqual([{ id: 1, role: "user", content: "hello" }]);
+    controller.dispose();
+  });
+
+  it("keeps the newer chat view whichever of an answer and an event arrives first", async () => {
+    const { fake, client, reply } = fakeBackend({ status: { state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } } });
+    const states: AgentUiState[] = [];
+    const controller = createAgentController(client, (state) => { states.push(state); }, "main");
+    await controller.start();
+
+    // A newer answer replaces an older view.
+    expect(await controller.sendChat("hello")).toBe(true);
+    expect(lastState(states).chat).toMatchObject({ pending: true, revision: 1 });
+    // A late, older event does not bring the older view back.
+    await fake.emit("agent.chat.changes", { entries: [], pending: false, revision: 0 } satisfies PackageValue);
+    expect(lastState(states).chat).toMatchObject({ pending: true, revision: 1 });
+    // A newer event replaces the answer.
+    await reply("Hi there");
+    expect(lastState(states).chat).toMatchObject({ pending: false, revision: 2 });
+    expect(lastState(states).chat?.entries.at(-1)).toEqual({ id: 2, role: "assistant", content: "Hi there" });
     controller.dispose();
   });
 
@@ -484,7 +543,7 @@ describe("Agent Package UI views and chat", () => {
   });
 
   it("sends with Enter, shows the reply under the Agent's name and clears the conversation", async () => {
-    const { fake, reply, chat, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
+    const { fake, reply, publish, chat, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
     const input = chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
     if (!input) throw new Error("chat input missing");
     expect(input.closest("label")?.textContent).toContain("Message");
@@ -514,7 +573,7 @@ describe("Agent Package UI views and chat", () => {
     expect(chat.querySelector('[data-role="chat-message"]')?.textContent).toBe("");
     expect(chat.querySelector<HTMLButtonElement>('button[data-action="send-chat"]')?.disabled).toBe(false);
 
-    await fake.emit("agent.chat.changes", { entries: [], pending: false, lastError: { code: "agent.endpoint_rejected", retryable: false } } satisfies PackageValue);
+    await publish({ entries: [], pending: false, lastError: { code: "agent.endpoint_rejected", retryable: false } });
     expect(chat.querySelector('[data-role="chat-message"]')?.textContent).toBe(
       "The endpoint rejected the request. Check the endpoint, model and API key.",
     );
@@ -535,7 +594,7 @@ describe("Agent Package UI chat activity", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     const unmount = await mount(createTestMountContext({ root, client: backend.client }));
-    const chat: Chat = { entries, pending: false, ...failure };
+    const chat: Chat = { entries, pending: false, revision: 1, ...failure };
     await backend.fake.emit("agent.chat.changes", chat satisfies PackageValue);
     const items = Array.from(root.querySelectorAll<HTMLElement>(".chat-entry"));
     const cleanup = async () => {
@@ -842,7 +901,7 @@ describe("Agent Package UI chat Markdown", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     const unmount = await mount(createTestMountContext({ root, client: backend.client }));
-    await backend.fake.emit("agent.chat.changes", { entries, pending: false, ...failure } satisfies PackageValue);
+    await backend.fake.emit("agent.chat.changes", { entries, pending: false, revision: 1, ...failure } satisfies PackageValue);
     const bodies = Array.from(root.querySelectorAll<HTMLElement>(".chat-entry .message-markdown"));
     const cleanup = async () => {
       await unmount();

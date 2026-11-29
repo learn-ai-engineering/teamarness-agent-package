@@ -31,6 +31,7 @@ export type Chat = {
   readonly "failedActivity"?: readonly Activity[];
   readonly "lastError"?: StatusError;
   readonly "pending": boolean;
+  readonly "revision": number;
 };
 
 export type ChatEntry = {

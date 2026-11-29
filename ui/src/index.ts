@@ -214,11 +214,17 @@ export function createAgentController(
     }
   };
 
+  // A request's answer and a change event can arrive in either order, so keep the newer view.
+  // Revisions only rise for one Backend activation, and a new one remounts this UI.
+  const newerChat = (next: Chat): Chat =>
+    state.chat !== null && state.chat.revision > next.revision ? state.chat : next;
+
   const chatRequest = async (work: () => Promise<Chat>): Promise<boolean> => {
     if (disposed) return false;
     update({ chatBusy: true, chatError: undefined });
     try {
-      update({ chat: await work(), chatBusy: false });
+      const chat = await work();
+      update({ chat: newerChat(chat), chatBusy: false });
       return true;
     } catch (error) {
       if (isAbortError(error)) return false;
@@ -301,9 +307,9 @@ export function createAgentController(
             update({ status: event });
           });
           chatSubscription = await typed.subscribe("agent.chat.changes", {}, (event) => {
-            update({ chat: event });
+            update({ chat: newerChat(event) });
           });
-          return { status, chat };
+          return { status, chat: newerChat(chat) };
         });
         await draftLoad;
         return;

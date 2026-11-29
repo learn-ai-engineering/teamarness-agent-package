@@ -1900,7 +1900,7 @@ async fn chat_answers_the_steward_directly_and_never_posts() {
     // Nothing is sent until endpoint, model and key are all stored.
     assert_eq!(
         harness.request("agent.chat.get", empty()).await.unwrap(),
-        json!({"entries": [], "pending": false})
+        json!({"entries": [], "pending": false, "revision": 0})
     );
     let refused = harness
         .request("agent.chat.send", json!({"content": "hi"}))
@@ -1944,7 +1944,7 @@ async fn chat_answers_the_steward_directly_and_never_posts() {
         .unwrap();
     assert_eq!(
         changes.next_event().await.unwrap().unwrap(),
-        json!({"entries": [], "pending": false})
+        json!({"entries": [], "pending": false, "revision": 0})
     );
     stub.push(Behaviour::Reply("Hello, Steward".into()));
     let started = harness
@@ -1967,7 +1967,7 @@ async fn chat_answers_the_steward_directly_and_never_posts() {
         json!({"entries": [
             {"id": 1, "role": "user", "content": "hello there"},
             {"id": 2, "role": "assistant", "content": "Hello, Steward"},
-        ], "pending": false})
+        ], "pending": false, "revision": 2})
     );
     let first = stub.requests().pop().unwrap();
     assert_eq!(first.path, "/chat/completions");
@@ -2035,13 +2035,16 @@ async fn chat_answers_the_steward_directly_and_never_posts() {
     assert_eq!(busy.code(), "agent.chat_busy");
     assert!(busy.retryable());
     let cleared = harness.request("agent.chat.clear", empty()).await.unwrap();
-    assert_eq!(cleared, json!({"entries": [], "pending": false}));
+    assert_eq!(
+        cleared,
+        json!({"entries": [], "pending": false, "revision": 6})
+    );
     release.notify_one();
     // negative-wait: a dropped completion must never be appended; only a bounded window shows it.
     tokio::time::sleep(Duration::from_millis(300)).await;
     assert_eq!(
         harness.request("agent.chat.get", empty()).await.unwrap(),
-        json!({"entries": [], "pending": false})
+        json!({"entries": [], "pending": false, "revision": 6})
     );
 
     // Suspend interrupts a turn in flight; the Steward can send again after resume.
@@ -2599,6 +2602,7 @@ async fn failed_chat_turn_keeps_the_activity_it_recorded() {
         json!({
             "entries": [{"id": 1, "role": "user", "content": "what exhibits are there?"}],
             "pending": false,
+            "revision": 2,
             "lastError": {"code": "agent.endpoint_unreachable", "retryable": true},
             "failedActivity": [{"package": "exhibits", "port": "exhibit.list", "ok": true}],
         })
@@ -2678,7 +2682,7 @@ async fn disabled_packages_direct_chat_request_is_unchanged_and_conversations_ne
         json!({"entries": [
             {"id": 1, "role": "user", "content": "hello"},
             {"id": 2, "role": "assistant", "content": "Hello, Steward"},
-        ], "pending": false})
+        ], "pending": false, "revision": 2})
     );
     assert_eq!(
         stub.requests()[0].body,
@@ -3390,7 +3394,24 @@ async fn schema_preparation_refusal(documents: Vec<Value>) {
             .await
             .unwrap();
     }
-    let refused = chat(&mut fixture.harness, "must refuse the entire toolset").await;
+    let sent = fixture
+        .harness
+        .request(
+            "agent.chat.send",
+            json!({"content": "must refuse the entire toolset"}),
+        )
+        .await
+        .unwrap();
+    assert_eq!(sent["pending"], true);
+    let refused = wait_chat(&mut fixture.harness, "the refused turn", |chat| {
+        chat["pending"] == false && chat.get("lastError").is_some()
+    })
+    .await;
+    // The failure may be published before the send answers; its revision says it is newer.
+    assert!(
+        refused["revision"].as_u64().unwrap() > sent["revision"].as_u64().unwrap(),
+        "{sent} {refused}"
+    );
     assert_eq!(
         refused["lastError"],
         json!({"code":"agent.tool_unavailable","retryable":false}),

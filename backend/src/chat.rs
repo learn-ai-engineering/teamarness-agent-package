@@ -63,6 +63,9 @@ pub struct ChatEntry {
 pub struct ChatView {
     pub entries: Vec<ChatEntry>,
     pub pending: bool,
+    /// Rises with every published change, so a reader keeps the newest view whichever of a
+    /// request's answer and a change event arrives first.
+    pub revision: u64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub last_error: Option<StatusError>,
     /// The Package operations the failed turn used before it ended; present only beside
@@ -100,6 +103,8 @@ pub struct ChatSession {
     last_error: Option<StatusError>,
     failed_activity: Option<Vec<Activity>>,
     generation: u64,
+    /// The revision of the last published view; only [`ChatCell::update`] raises it.
+    revision: u64,
 }
 
 impl ChatSession {
@@ -108,6 +113,7 @@ impl ChatSession {
         ChatView {
             entries: self.entries.iter().cloned().collect(),
             pending: self.pending,
+            revision: self.revision,
             last_error: self.last_error.clone(),
             failed_activity: self.failed_activity.clone(),
         }
@@ -319,18 +325,19 @@ impl ChatCell {
     }
 
     /// Changes the session and publishes the result under the same lock, in mutation order.
+    /// Applies `change` and publishes the resulting view once, under a higher revision, when it
+    /// differs from the last published one. Returns the view either way.
     pub fn update<T>(&self, change: impl FnOnce(&mut ChatSession) -> T) -> (T, ChatView) {
         let mut session = self.lock();
         let result = change(&mut session);
-        let view = session.view();
-        self.sender.send_if_modified(|current| {
-            if *current == view {
-                false
-            } else {
-                *current = view.clone();
-                true
-            }
-        });
+        // Still the published revision, so the views differ only if the change did something.
+        let mut view = session.view();
+        let changed = *self.sender.borrow() != view;
+        if changed {
+            session.revision += 1;
+            view.revision = session.revision;
+            self.sender.send_replace(view.clone());
+        }
         (result, view)
     }
 
@@ -773,6 +780,53 @@ mod tests {
         assert!(receiver.has_changed().unwrap());
         assert_eq!(*receiver.borrow_and_update(), view);
         let _ = cell.update(|session| session.begin("again", String::new(), 0));
+        assert!(!receiver.has_changed().unwrap());
+    }
+
+    #[test]
+    fn every_published_change_has_a_higher_revision() {
+        let cell = ChatCell::default();
+        let mut receiver = cell.subscribe();
+        assert_eq!(receiver.borrow_and_update().revision, 0);
+        let mut seen = vec![0];
+        fn publish(view: ChatView, receiver: &mut watch::Receiver<ChatView>, seen: &mut Vec<u64>) {
+            assert!(receiver.has_changed().unwrap());
+            assert_eq!(*receiver.borrow_and_update(), view);
+            assert!(view.revision > *seen.last().unwrap(), "{seen:?} {view:?}");
+            seen.push(view.revision);
+        }
+        // A send, then its turn failing at once: the failure is newer than the send's view.
+        let (turn, sent) = cell.update(|session| session.begin("hi", String::new(), 0));
+        let generation = turn.unwrap().generation;
+        publish(sent.clone(), &mut receiver, &mut seen);
+        let (_, failed) = cell.update(|session| {
+            session.finish(
+                generation,
+                TurnOutcome::failed("agent.tool_unavailable", false),
+            )
+        });
+        assert!(!failed.pending);
+        assert!(failed.revision > sent.revision);
+        publish(failed, &mut receiver, &mut seen);
+        // Refusals and stale finishes change nothing, so publish nothing and keep the revision.
+        let (_, unchanged) = cell.update(|session| session.finish(generation, done("late".into())));
+        assert_eq!(unchanged.revision, *seen.last().unwrap());
+        assert!(!receiver.has_changed().unwrap());
+        let (turn, view) = cell.update(|session| session.begin("again", String::new(), 0));
+        let generation = turn.unwrap().generation;
+        publish(view, &mut receiver, &mut seen);
+        let (_, view) = cell.update(|session| session.finish(generation, done("ok".into())));
+        publish(view, &mut receiver, &mut seen);
+        let (_, view) = cell.update(|session| session.begin("third", String::new(), 0));
+        publish(view, &mut receiver, &mut seen);
+        let ((), view) = cell.update(ChatSession::interrupt);
+        publish(view, &mut receiver, &mut seen);
+        let ((), view) = cell.update(ChatSession::clear);
+        publish(view, &mut receiver, &mut seen);
+        assert_eq!(cell.current().revision, *seen.last().unwrap());
+        // Clearing what is already clear is no change.
+        let ((), view) = cell.update(ChatSession::clear);
+        assert_eq!(view.revision, *seen.last().unwrap());
         assert!(!receiver.has_changed().unwrap());
     }
 }
