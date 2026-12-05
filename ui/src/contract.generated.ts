@@ -67,6 +67,15 @@ export type Packages = {
   readonly "packages": readonly PackageView[];
 };
 
+export type PanelLayout = {
+  readonly [key: string]: PanelLayoutEntry;
+};
+
+export type PanelLayoutEntry = {
+  readonly "collapsed": boolean;
+  readonly "width": number;
+};
+
 export type PrincipalId = string;
 
 export type Settings = {
@@ -90,6 +99,10 @@ export type Status = {
 export type StatusError = {
   readonly "code": string;
   readonly "retryable": boolean;
+};
+
+export type ViewState = {
+  readonly "layout"?: PanelLayout;
 };
 
 export type AgentContract = {
@@ -128,6 +141,8 @@ export type AgentContract = {
         readonly "settings": Settings;
       }; readonly response: SettingsView };
     readonly "agent.status.get": { readonly request: Empty; readonly response: Status };
+    readonly "agent.view.get": { readonly request: Empty; readonly response: ViewState };
+    readonly "agent.view.set": { readonly request: ViewState; readonly response: Empty };
   };
   readonly subscriptions: {
     readonly "agent.chat.changes": { readonly request: Empty; readonly event: Chat };

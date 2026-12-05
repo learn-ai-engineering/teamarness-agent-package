@@ -1,4 +1,4 @@
-//! Current Workspace Principals, independently of membership authority.
+//! Current Workspace Principals and historical authors, independently of membership authority.
 
 use teamarness_package_protocol::JsonValue;
 
@@ -106,10 +106,54 @@ fn decode_snapshot(value: &JsonValue) -> Result<PrincipalSnapshot, BackendError>
     })
 }
 
+/// A historical result, never a current permission or roster row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum AuthorResolution {
+    Resolved {
+        principal_id: String,
+        kind: PrincipalKind,
+    },
+    Unknown,
+    Ambiguous,
+}
+
+fn decode_author(value: &JsonValue, identity: &str) -> Result<AuthorResolution, BackendError> {
+    if value.as_object().is_none_or(|v| v.len() != 4)
+        || string_field(value, "identity")? != identity
+    {
+        return Err(invalid_response());
+    }
+    match string_field(value, "status")?.as_str() {
+        "resolved" => {
+            let principal_id = string_field(value, "principalId")?;
+            if !is_lower_hex(&principal_id, 64) {
+                return Err(invalid_response());
+            }
+            let kind = match string_field(value, "kind")?.as_str() {
+                "person" => PrincipalKind::Person,
+                "agent" => PrincipalKind::Agent,
+                _ => return Err(invalid_response()),
+            };
+            Ok(AuthorResolution::Resolved { principal_id, kind })
+        }
+        status @ ("unknown" | "ambiguous")
+            if field(value, "principalId")?.is_null() && field(value, "kind")?.is_null() =>
+        {
+            Ok(if status == "unknown" {
+                AuthorResolution::Unknown
+            } else {
+                AuthorResolution::Ambiguous
+            })
+        }
+        _ => Err(invalid_response()),
+    }
+}
+
 #[derive(Clone)]
 pub struct Principals {
     client: CapabilityClient,
     grant: String,
+    minor: u16,
 }
 
 impl Principals {
@@ -121,6 +165,7 @@ impl Principals {
     ) -> Result<Self, BackendError> {
         Ok(Self {
             grant: grant_for(initialization, IDENTITY)?,
+            minor: initialization.capability(IDENTITY).expect("grant").minor,
             client,
         })
     }
@@ -168,6 +213,49 @@ impl Principals {
         }
     }
 
+    /// Resolves up to 256 signing keys in input order, including former Members.
+    /// This query never grants current signing or membership authority.
+    pub async fn resolve_author(
+        &self,
+        identities: &[String],
+    ) -> Result<Vec<AuthorResolution>, BackendError> {
+        if self.minor < 1 {
+            return Err(BackendError::new(
+                "package.capability_version_unsupported",
+                false,
+                super::empty(),
+            ));
+        }
+        if identities.len() > 256 || identities.iter().any(|key| !is_lower_hex(key, 64)) {
+            return Err(invalid_request());
+        }
+        let value = self
+            .client
+            .call(
+                &self.grant,
+                "resolve_author",
+                object([(
+                    "identities",
+                    JsonValue::Array(identities.iter().cloned().map(JsonValue::String).collect()),
+                )]),
+            )
+            .await?;
+        if value.as_object().is_none_or(|v| v.len() != 1) {
+            return Err(invalid_response());
+        }
+        let authors = field(&value, "authors")?
+            .as_array()
+            .ok_or_else(invalid_response)?;
+        if authors.len() != identities.len() {
+            return Err(invalid_response());
+        }
+        authors
+            .iter()
+            .zip(identities)
+            .map(|(value, key)| decode_author(value, key))
+            .collect()
+    }
+
     /// Resumes after a durable profile cursor; each notification carries a fresh snapshot.
     /// # Errors
     /// Returns a Host stream error when subscription cannot be opened.
@@ -211,6 +299,28 @@ impl PrincipalSubscription {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn historical_author_decoder_refuses_unknown_status_kind_and_extra_fields() {
+        let key = "a".repeat(64);
+        let mut value = json!({"identity":key,"status":"resolved","principalId":"b".repeat(64),"kind":"person"});
+        assert!(matches!(
+            decode_author(&value, &key).unwrap(),
+            AuthorResolution::Resolved { .. }
+        ));
+        value["kind"] = json!("unknown");
+        assert!(decode_author(&value, &key).is_err());
+        value["status"] = json!("unknown");
+        assert!(decode_author(&value, &key).is_err());
+        value["principalId"] = JsonValue::Null;
+        value["kind"] = JsonValue::Null;
+        assert_eq!(
+            decode_author(&value, &key).unwrap(),
+            AuthorResolution::Unknown
+        );
+        value["extra"] = json!(true);
+        assert!(decode_author(&value, &key).is_err());
+    }
 
     #[test]
     fn decodes_person_and_agent_rows_with_steward_constraints() {

@@ -8,7 +8,9 @@ import {
 } from "@teamarness/package-ui-sdk/testing";
 import { describe, expect, it, vi } from "vitest";
 
-import type { Chat, PackageView, Settings, Status } from "./contract.generated";
+import contract from "../../ui-contract.json";
+
+import type { Chat, PackageView, Settings, Status, ViewState } from "./contract.generated";
 import { createAgentController, describeChatError, describeStatus, mount, type AgentUiState } from "./index";
 
 const AGENT_ID = "a".repeat(64);
@@ -42,8 +44,14 @@ function fakeBackend(input?: {
   refuseSend?: string;
   /** Every `agent.chat.send` takes its view at once but answers only after this. */
   holdSend?: Promise<void>;
+  /** The view state (panel layout) the Backend remembers at mount. */
+  view?: ViewState;
+  /** Every `agent.view.get` waits for this before it answers. */
+  holdViewGet?: Promise<void>;
+  /** The settings the Backend holds at mount. */
+  settings?: Settings;
 }) {
-  let settings = defaults();
+  let settings = input?.settings ?? defaults();
   let hasKey = false;
   let status: Status = input?.status ?? { state: "unconfigured" };
   const candidates = input?.candidates ?? [{ principalId: AGENT_ID, name: "Scout", bound: false }];
@@ -57,7 +65,9 @@ function fakeBackend(input?: {
   let packages: PackageView[] = input?.packages ?? [];
   let packageGets = 0;
   let draft = input?.draft ?? "";
+  let view: ViewState = input?.view ?? {};
   const fake = createFakePackageClient({
+    contract,
     requests: {
       "agent.settings.get": () => ({ settings, hasKey }),
       "agent.settings.set": (payload) => {
@@ -105,6 +115,14 @@ function fakeBackend(input?: {
       },
       "agent.chat.draft.set": (payload) => {
         draft = (payload as { text: string }).text;
+        return {};
+      },
+      "agent.view.get": async () => {
+        await input?.holdViewGet;
+        return view;
+      },
+      "agent.view.set": (payload) => {
+        view = payload as ViewState;
         return {};
       },
       "agent.chat.send": async (payload) => {
@@ -164,7 +182,7 @@ function fakeBackend(input?: {
     chat = next(view);
     await fake.emit("agent.chat.changes", chat satisfies PackageValue);
   };
-  return { fake, client: fake.client, reply, failTurn, publish, draft: () => draft, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
+  return { fake, client: fake.client, reply, failTurn, publish, draft: () => draft, view: () => view, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
 }
 
 function lastState(states: AgentUiState[]): AgentUiState {
@@ -215,7 +233,7 @@ describe("Agent Package UI controller", () => {
     controller.dispose();
   });
 
-  it("main loads only the status and the chat, and follows both", async () => {
+  it("main loads the chat, the status and the right panel's quick settings, and follows status and chat", async () => {
     const { fake, client } = fakeBackend();
     const states: AgentUiState[] = [];
     const controller = createAgentController(client, (state) => { states.push(state); }, "main");
@@ -223,13 +241,17 @@ describe("Agent Package UI controller", () => {
 
     expect(fake.calls.map((call) => call.operation)).toEqual([
       "agent.chat.draft.get",
+      "agent.view.get",
       "agent.status.get",
       "agent.chat.get",
       "agent.status.changes",
       "agent.chat.changes",
+      "agent.settings.get",
+      "agent.packages.get",
     ]);
-    expect(lastState(states).settings).toBeNull();
-    expect(lastState(states).packages).toBeNull();
+    expect(lastState(states).settings).toEqual(defaults());
+    expect(lastState(states).packages).toEqual([]);
+    expect(lastState(states).layout).toBeNull();
     expect(lastState(states).chat).toEqual({ entries: [], pending: false, revision: 0 });
 
     await fake.emit("agent.status.changes", { state: "no_agent" });
@@ -487,20 +509,20 @@ describe("Agent Package UI views and chat", () => {
     return { ...backend, root, chat: root, cleanup };
   }
 
-  it("mounts the main view as the chat only, without configuration", async () => {
-    const { fake, root, cleanup } = await mounted();
+  it("mounts the main view as the chat, with status and quick settings in a right panel and no configuration form", async () => {
+    const { root, cleanup } = await mounted();
     expect(root.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
     expect(root.querySelector("article.agent-page")?.getAttribute("data-view")).toBe("main");
     expect(root.querySelector("header.teamarness-page-header h1")?.textContent).toBe("Test Package");
-    expect(root.querySelector('section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
+    expect(root.querySelector('.teamarness-panels__main section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
+    const side = root.querySelector('.teamarness-panel-side[data-side="right"][data-panel-id="agent"]');
+    expect(side?.querySelector('[data-role="status"]')).not.toBeNull();
+    expect(side?.querySelector('[data-role="packages"]')).not.toBeNull();
+    expect(side?.querySelector('[data-role="model-summary"]')).not.toBeNull();
     expect(root.querySelector("form.agent-settings")).toBeNull();
     for (const name of ["agent", "endpointBaseUrl", "model", "apiKey"]) {
       expect(root.querySelector(`[name="${name}"]`)).toBeNull();
     }
-    expect(root.querySelector('[data-role="packages"]')).toBeNull();
-    const operations = fake.calls.map((call) => call.operation);
-    expect(operations).not.toContain("agent.settings.get");
-    expect(operations).not.toContain("agent.packages.get");
     await cleanup();
   });
 
@@ -519,6 +541,8 @@ describe("Agent Package UI views and chat", () => {
     const operations = fake.calls.map((call) => call.operation);
     expect(operations).not.toContain("agent.chat.get");
     expect(operations).not.toContain("agent.chat.changes");
+    expect(operations).not.toContain("agent.view.get");
+    expect(root.querySelector(".teamarness-panels")).toBeNull();
     await cleanup();
   });
 
@@ -1122,3 +1146,159 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+// Verifies: shell-refresh Phase 7 (AC6) — the chat is the main view; status and quick settings sit
+// in a right panel that collapses, resizes and remembers its layout across a remount, without
+// touching the chat draft. The Agent reports no Current Resource, so Copy link copies its root.
+describe("Agent Package UI right panel (shell-refresh)", () => {
+  const READY: Status = { state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } };
+  const WAIT = { timeout: 2000, interval: 10 };
+  const PACKAGES: PackageView[] = [
+    { contract: "dev.teamarness.documents#agent", name: "Documents", description: "Read and revise Documents.", available: true, enabled: false, major: 1, enabledMajor: null },
+  ];
+
+  async function mountOn(
+    backend: ReturnType<typeof fakeBackend>,
+    extra?: { links?: Parameters<typeof createTestMountContext>[0]["links"]; navigation?: { openSettings(): void } },
+  ) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const unmount = await mount(createTestMountContext({ root, client: backend.client, ...extra }));
+    const side = () => root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    const input = () => root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    const cleanup = async () => {
+      await unmount();
+      host.remove();
+    };
+    return { root, side, input, cleanup };
+  }
+
+  const viewSets = (backend: ReturnType<typeof fakeBackend>) =>
+    backend.fake.calls.filter((call) => call.operation === "agent.view.set").map((call) => call.payload);
+
+  it("restores a remembered layout on mount", async () => {
+    const backend = fakeBackend({ status: READY, view: { layout: { agent: { width: 360, collapsed: true } } } });
+    const view = await mountOn(backend);
+    await vi.waitFor(() => expect(view.side()?.dataset.collapsed).toBe("true"), WAIT);
+    expect(view.side()?.style.getPropertyValue("--teamarness-panel-width")).toBe("360px");
+    expect(view.root.querySelector(".teamarness-panel-strip")?.hasAttribute("hidden")).toBe(false);
+    expect(viewSets(backend)).toEqual([]);
+    await view.cleanup();
+  });
+
+  it("collapses and expands from the panel and remembers the layout across a remount", async () => {
+    const backend = fakeBackend({ status: READY });
+    const first = await mountOn(backend);
+    expect(first.side()?.dataset.collapsed).toBe("false");
+    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    expect(first.side()?.dataset.collapsed).toBe("true");
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
+    await first.cleanup();
+
+    const second = await mountOn(backend);
+    await vi.waitFor(() => expect(second.side()?.dataset.collapsed).toBe("true"), WAIT);
+    second.root.querySelector<HTMLButtonElement>(".teamarness-panel-strip")?.click();
+    expect(second.side()?.dataset.collapsed).toBe("false");
+    await second.cleanup();
+    // The unmount flushes the change at once.
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: false } } }), WAIT);
+  });
+
+  it("resizes by keyboard and remembers the width", async () => {
+    const backend = fakeBackend({ status: READY });
+    const view = await mountOn(backend);
+    const handle = view.root.querySelector<HTMLElement>('.teamarness-panel-handle[data-panel-id="agent"]');
+    // The right panel grows when its edge moves left.
+    handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await view.cleanup();
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 316, collapsed: false } } }), WAIT);
+  });
+
+  it("keeps the person's change when the remembered layout arrives late", async () => {
+    let release!: () => void;
+    const holdViewGet = new Promise<void>((resolve) => { release = resolve; });
+    const backend = fakeBackend({ status: READY, holdViewGet, view: { layout: { agent: { width: 400, collapsed: false } } } });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const mounting = mount(createTestMountContext({ root, client: backend.client }));
+    await vi.waitFor(() => expect(root.querySelector(".teamarness-panel-chevron")).not.toBeNull(), WAIT);
+    root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    release();
+    const unmount = await mounting;
+    const side = root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    expect(side?.dataset.collapsed).toBe("true");
+    expect(side?.style.getPropertyValue("--teamarness-panel-width")).toBe("300px");
+    await unmount();
+    host.remove();
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
+  });
+
+  it("leaves the chat draft alone when the panel collapses, and restores both after a remount", async () => {
+    const backend = fakeBackend({ status: READY, draft: "keep me" });
+    const first = await mountOn(backend);
+    await vi.waitFor(() => expect(first.input()?.value).toBe("keep me"), WAIT);
+    const input = first.input();
+    if (!input) throw new Error("chat input missing");
+    input.value = "keep me, edited";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    expect(first.input()).toBe(input);
+    expect(input.value).toBe("keep me, edited");
+    await first.cleanup();
+    await vi.waitFor(() => expect(backend.draft()).toBe("keep me, edited"), WAIT);
+
+    const second = await mountOn(backend);
+    await vi.waitFor(() => expect(second.input()?.value).toBe("keep me, edited"), WAIT);
+    await vi.waitFor(() => expect(second.side()?.dataset.collapsed).toBe("true"), WAIT);
+    await second.cleanup();
+  });
+
+  it("shows the status, the model and the Package switches in the panel, and opens the Configuration", async () => {
+    const openSettings = vi.fn();
+    const backend = fakeBackend({
+      status: READY,
+      packages: PACKAGES,
+      settings: { ...defaults(), model: "deepseek/deepseek-chat" },
+    });
+    const view = await mountOn(backend, { navigation: { openSettings } });
+    const side = view.side();
+    expect(side?.querySelector('[data-role="status"]')?.textContent).toBe("Ready: Scout.");
+    expect(side?.querySelector('[data-role="model-summary"]')?.textContent).toContain("deepseek/deepseek-chat");
+    const toggle = side?.querySelector<HTMLInputElement>('.package-switch[data-contract="dev.teamarness.documents#agent"]');
+    expect(toggle?.checked).toBe(false);
+    if (!toggle) throw new Error("switch missing");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(side?.querySelector<HTMLInputElement>(".package-switch")?.checked).toBe(true), WAIT);
+    expect(backend.fake.calls.filter((call) => call.operation === "agent.packages.set").map((call) => call.payload))
+      .toEqual([{ contract: "dev.teamarness.documents#agent", enabled: true, major: 1 }]);
+    side?.querySelector<HTMLButtonElement>('button[data-action="open-settings"]')?.click();
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    await view.cleanup();
+  });
+
+  it("offers no Configuration button when the Shell gives no settings navigation", async () => {
+    const view = await mountOn(fakeBackend({ status: READY }));
+    expect(view.side()?.querySelector('button[data-action="open-settings"]')).toBeNull();
+    await view.cleanup();
+  });
+
+  it("reports no Current Resource, so the Shell's Copy link copies the Agent root", async () => {
+    const setCurrentResource = vi.fn();
+    const copyLink = vi.fn();
+    const links = {
+      initialTarget: null,
+      onNavigate: () => () => undefined,
+      setCurrentResource,
+      follow: vi.fn(),
+      copyLink,
+    };
+    const view = await mountOn(fakeBackend({ status: READY }), { links });
+    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    await view.cleanup();
+    expect(setCurrentResource.mock.calls.filter(([resource]) => resource !== null)).toEqual([]);
+    expect(copyLink).not.toHaveBeenCalled();
+  });
+});

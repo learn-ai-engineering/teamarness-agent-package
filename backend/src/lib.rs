@@ -23,6 +23,7 @@ pub mod status;
 pub mod tools;
 pub mod turn;
 
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -47,6 +48,50 @@ use status::{AgentSummary, Status, StatusCell};
 
 /// The largest chat draft the Backend remembers, in UTF-8 bytes.
 pub const MAX_DRAFT_BYTES: usize = 32 * 1024;
+
+/// At most this many panels are remembered, as the UI contract says.
+const MAX_PANELS: usize = 16;
+/// The widest remembered panel, in CSS pixels.
+const MAX_PANEL_WIDTH: u32 = 4096;
+
+/// What the main view remembers across a Package switch: its panel layout.
+///
+/// Held in memory only, like the draft: it survives a Package switch but never a Backend restart.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ViewState {
+    /// The UI's panel layout (SDK `PanelLayoutState`), keyed by panel id.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    layout: Option<BTreeMap<String, PanelLayoutEntry>>,
+}
+
+/// One panel's remembered width, in CSS pixels, and whether it is collapsed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PanelLayoutEntry {
+    width: u32,
+    collapsed: bool,
+}
+
+/// A panel id: a lowercase letter, then up to 31 of `a-z`, `0-9` and `-` (SDK `PANEL_ID_PATTERN`).
+fn valid_panel_id(id: &str) -> bool {
+    let mut chars = id.chars();
+    id.len() <= 32
+        && chars.next().is_some_and(|c| c.is_ascii_lowercase())
+        && chars.all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+impl ViewState {
+    /// Whether the state stays within the UI contract's bounds.
+    fn is_valid(&self) -> bool {
+        self.layout.as_ref().is_none_or(|layout| {
+            layout.len() <= MAX_PANELS
+                && layout
+                    .iter()
+                    .all(|(id, entry)| valid_panel_id(id) && entry.width <= MAX_PANEL_WIDTH)
+        })
+    }
+}
 
 fn error(code: &str, retryable: bool) -> BackendError {
     BackendError::new(code, retryable, json!({}))
@@ -108,6 +153,8 @@ pub struct AgentActive {
     /// The chat's unsent draft: held in memory only, so it survives a Package switch but never a
     /// Backend restart.
     draft: Arc<Mutex<String>>,
+    /// The main view's panel layout, held in memory like `draft`.
+    view: Arc<Mutex<ViewState>>,
     identity: command_ownership::IdentityWork,
 }
 
@@ -691,6 +738,7 @@ pub fn router() -> Router<AgentActive> {
                 transition: Arc::new(tokio::sync::Mutex::new(())),
                 chat: Arc::new(ChatCell::default()),
                 draft: Arc::new(Mutex::new(String::new())),
+                view: Arc::new(Mutex::new(ViewState::default())),
                 identity: command_ownership::IdentityWork::default(),
             };
             // Reconcile the startup roster before starting any reply work.
@@ -925,6 +973,32 @@ pub fn router() -> Router<AgentActive> {
                 .draft
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner) = request.text;
+            Ok::<Value, BackendError>(json!({}))
+        },
+    )
+    .request(
+        "agent.view.get",
+        |context: Context<AgentActive>, _: Empty| async move {
+            let view = context
+                .state()
+                .view
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .clone();
+            Ok::<ViewState, BackendError>(view)
+        },
+    )
+    .request(
+        "agent.view.set",
+        |context: Context<AgentActive>, view: ViewState| async move {
+            if !view.is_valid() {
+                return Err(invalid_request());
+            }
+            *context
+                .state()
+                .view
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner) = view;
             Ok::<Value, BackendError>(json!({}))
         },
     )
