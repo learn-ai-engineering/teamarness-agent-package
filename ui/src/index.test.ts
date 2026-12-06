@@ -6,7 +6,7 @@ import {
   createPackageRequestError,
   createTestMountContext,
 } from "@teamarness/package-ui-sdk/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import contract from "../../ui-contract.json";
 
@@ -526,18 +526,60 @@ describe("Agent Package UI views and chat", () => {
     await cleanup();
   });
 
-  it("puts the private-conversation sentence directly under the Agent title, with no endpoint line", async () => {
-    const { root, cleanup } = await mounted();
-    const header = root.querySelector("header.teamarness-page-header");
-    expect(header?.textContent).not.toContain("OpenAI-compatible");
-    const subtitle = header?.querySelector(".teamarness-page-subtitle");
-    expect(subtitle?.previousElementSibling?.matches("h1")).toBe(true);
-    expect(subtitle?.textContent).toBe(
-      "A private conversation with the configured model. Nothing here is posted to a Channel, and it is kept only until the Package restarts.",
-    );
-    // The sentence is said once, not repeated above the transcript.
-    expect(root.querySelector(".agent-chat")?.textContent).not.toContain("A private conversation");
-    await cleanup();
+  describe("page layout", () => {
+    /** The Agent's own stylesheet text, as the mount adopted it (the test DOM rewrites var() shorthands). */
+    let adoptedCss: string[] = [];
+    const agentCss = (): string => adoptedCss.at(-1) ?? "";
+    beforeEach(() => {
+      adoptedCss = [];
+      const replaceSync = CSSStyleSheet.prototype.replaceSync;
+      vi.spyOn(CSSStyleSheet.prototype, "replaceSync").mockImplementation(function (this: CSSStyleSheet, css) {
+        adoptedCss.push(css);
+        replaceSync.call(this, css);
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("uses the Package page header of the other Packages: only the title, with a separator below it", async () => {
+      const { root, cleanup } = await mounted();
+      const header = root.querySelector<HTMLElement>("article.agent-page > header.teamarness-page-header");
+      if (!header) throw new Error("header missing");
+      // Only the kit title: no subtitle, no status (the Agent has none) and no endpoint line.
+      expect(Array.from(header.children).map((child) => `${child.tagName}.${child.className}`)).toEqual(["H1.teamarness-page-title"]);
+      expect(header.querySelector(".teamarness-page-subtitle")).toBeNull();
+      expect(root.textContent).not.toContain("A private conversation");
+      expect(root.textContent).not.toContain("Nothing here is posted to a Channel");
+      // The Conversations header: a flex row, its padding and title size, and a border below it.
+      const style = getComputedStyle(header);
+      expect(style.display).toBe("flex");
+      expect(style.alignItems).toBe("center");
+      expect(style.paddingTop).toBe("13.6px");
+      expect(style.paddingLeft).toBe("22.4px");
+      // The separator uses a theme token, which the test DOM does not resolve, so read the rule itself.
+      const css = agentCss();
+      expect(css).toMatch(/\.agent-page\[data-view="main"\] > \.teamarness-page-header \{[^}]*border-bottom: 1px solid var\(--teamarness-color-border\)/);
+      const title = getComputedStyle(header.querySelector("h1")!);
+      expect(title.fontSize).toBe("22.4px");
+      expect(title.marginTop).toBe("0px");
+      await cleanup();
+    });
+
+    it("centres the chat body at about 72% of the main view, relaxing to a minimum width in narrow frames", async () => {
+      const { root, cleanup } = await mounted();
+      const chat = root.querySelector<HTMLElement>(".agent-main.teamarness-panels__main > section.agent-chat");
+      if (!chat) throw new Error("chat body missing");
+      // The transcript and the composer are both inside the width-constrained body.
+      expect(chat.querySelector('[data-role="chat-log"]')).not.toBeNull();
+      expect(chat.querySelector('textarea[name="chatMessage"]')).not.toBeNull();
+      const style = getComputedStyle(chat);
+      expect(style.width).toBe("72%");
+      expect(style.minWidth).toBe("min(100%, 544px)");
+      expect(style.getPropertyValue("margin-inline")).toBe("auto");
+      // Below the kit's overlay width the chat takes the whole main view.
+      const css = agentCss();
+      expect(css).toMatch(/@media \(max-width: 759px\) \{ \.agent-chat \{ width: 100%; \} \}/);
+      await cleanup();
+    });
   });
 
   it("explains the send keys from an information control beside the Message label, not under the box", async () => {

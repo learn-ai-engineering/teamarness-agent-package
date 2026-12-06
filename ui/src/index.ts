@@ -515,7 +515,9 @@ const AGENT_CSS = `
   /* The chat fills the frame beside its right panel; only the transcript and the panel body scroll. */
   .agent-page[data-view="main"] { width: 100%; height: 100vh; padding: 0; display: flex; flex-direction: column; }
   .agent-page[data-view="main"] > * + * { margin-top: 0; }
-  .agent-page[data-view="main"] > .teamarness-page-header { flex: none; padding: clamp(1rem, 3vw, 1.75rem) clamp(1rem, 4vw, 2.5rem) 1rem; }
+  /* The Package page header, copied from Conversations: the title in one row with a separator below. */
+  .agent-page[data-view="main"] > .teamarness-page-header { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; border-bottom: 1px solid var(--teamarness-color-border); padding: .85rem 1.4rem; }
+  .agent-page[data-view="main"] > .teamarness-page-header > .teamarness-page-title { margin: 0; font-size: 1.4rem; }
   .agent-layout { flex: 1; min-height: 0; display: flex; }
   .agent-layout .teamarness-panels__main { display: flex; overflow: hidden; }
   .agent-main { flex: 1; min-width: 0; min-height: 0; display: flex; }
@@ -536,7 +538,10 @@ const AGENT_CSS = `
   .chat-hint-info svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
   .chat-hint-tooltip { position: absolute; z-index: 3; bottom: 100%; left: 0; width: max-content; max-width: 18rem; padding: .45rem .65rem; border: 1px solid var(--teamarness-color-border); border-radius: var(--teamarness-radius-control); background: var(--teamarness-color-panel); color: var(--teamarness-color-text); box-shadow: 0 .2rem .6rem #0002; font-size: .78rem; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
   .chat-hint-tooltip[hidden] { display: none; }
-  .agent-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1rem; width: min(100%, 48rem); margin-inline: auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) clamp(1rem, 3vw, 1.75rem); }
+  /* The chat body is centred at about 72% of the main view, never narrower than a usable column;
+     below the kit's overlay width (760px) it takes the whole main view. */
+  .agent-chat { flex: none; min-height: 0; display: flex; flex-direction: column; gap: 1rem; width: 72%; min-width: min(100%, 34rem); margin-inline: auto; padding: 1.25rem 1rem clamp(1rem, 3vw, 1.75rem); }
+  @media (max-width: 759px) { .agent-chat { width: 100%; } }
   .chat-log { list-style: none; margin: 0; padding: 0 .25rem 0 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; }
   .chat-log:empty { display: none; }
   .chat-form { margin-top: auto; }
@@ -757,10 +762,7 @@ function pageHeader(context: PackageMountContext): HTMLElement {
   const title = document.createElement("h1");
   title.className = "teamarness-page-title";
   title.textContent = context.package.displayName;
-  const subtitle = document.createElement("p");
-  subtitle.className = "teamarness-page-subtitle";
-  subtitle.textContent = "A private conversation with the configured model. Nothing here is posted to a Channel, and it is kept only until the Package restarts.";
-  header.append(title, subtitle);
+  header.append(title);
   return header;
 }
 
