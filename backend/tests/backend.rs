@@ -485,6 +485,110 @@ async fn the_chat_draft_round_trips_in_memory_only() {
     harness.shutdown().await.unwrap();
 }
 
+// Verifies: shell-refresh Phase 7 (AC6) — the main view's panel layout round-trips through the
+// Backend's memory, out-of-bounds layouts are refused, the draft is untouched, nothing reaches the
+// data directory and nothing survives a Backend restart.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn the_view_state_round_trips_in_memory_only() {
+    let data = tempfile::tempdir().unwrap();
+    let bindings = stewarded();
+    let Fixture { mut harness, .. } = start(data.path(), &bindings).await;
+    harness.activate().await.unwrap();
+    let files = || {
+        let mut names = std::fs::read_dir(data.path())
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let before = files();
+
+    let nothing = harness.request("agent.view.get", empty()).await.unwrap();
+    assert_eq!(nothing, empty());
+
+    harness
+        .request("agent.chat.draft.set", json!({"text": "unsent"}))
+        .await
+        .unwrap();
+    let view = json!({"layout": {"agent": {"width": 360, "collapsed": true}}});
+    let set = harness
+        .request("agent.view.set", view.clone())
+        .await
+        .unwrap();
+    assert_eq!(set, empty());
+    let read = harness.request("agent.view.get", empty()).await.unwrap();
+    assert_eq!(read, view);
+    let draft = harness
+        .request("agent.chat.draft.get", empty())
+        .await
+        .unwrap();
+    assert_eq!(draft, json!({"text": "unsent"}));
+
+    // Sixteen panels, 32-character ids and 4096 px are the largest a layout may hold.
+    let largest: serde_json::Map<String, Value> = (0..16)
+        .map(|index| {
+            (
+                format!("p{index:0>31}"),
+                json!({"width": 4096, "collapsed": false}),
+            )
+        })
+        .collect();
+    let largest = json!({"layout": Value::Object(largest)});
+    harness
+        .request("agent.view.set", largest.clone())
+        .await
+        .unwrap();
+    let too_many: serde_json::Map<String, Value> = (0..17)
+        .map(|index| {
+            (
+                format!("panel-{index}"),
+                json!({"width": 200, "collapsed": false}),
+            )
+        })
+        .collect();
+    for refused in [
+        json!({"layout": {"Agent": {"width": 200, "collapsed": false}}}),
+        json!({"layout": {"9agent": {"width": 200, "collapsed": false}}}),
+        json!({"layout": {format!("a{}", "b".repeat(32)): {"width": 200, "collapsed": false}}}),
+        json!({"layout": {"agent": {"width": 4097, "collapsed": false}}}),
+        json!({"layout": Value::Object(too_many)}),
+    ] {
+        let error = harness
+            .request("agent.view.set", refused)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "agent.invalid_request");
+    }
+    for malformed in [
+        json!({"layout": {"agent": {"width": 200}}}),
+        json!({"layout": {"agent": {"width": -1, "collapsed": false}}}),
+        json!({"selected": "x"}),
+    ] {
+        let error = harness
+            .request("agent.view.set", malformed)
+            .await
+            .unwrap_err();
+        assert_eq!(error.code(), "package.invalid_payload");
+    }
+    let unchanged = harness.request("agent.view.get", empty()).await.unwrap();
+    assert_eq!(unchanged, largest);
+
+    harness.request("agent.view.set", empty()).await.unwrap();
+    let forgotten = harness.request("agent.view.get", empty()).await.unwrap();
+    assert_eq!(forgotten, empty());
+
+    harness.request("agent.view.set", view).await.unwrap();
+    assert_eq!(files(), before, "a layout never reaches the data directory");
+    harness.shutdown().await.unwrap();
+
+    let Fixture { mut harness, .. } = start(data.path(), &bindings).await;
+    harness.activate().await.unwrap();
+    let after_restart = harness.request("agent.view.get", empty()).await.unwrap();
+    assert_eq!(after_restart, empty());
+    harness.shutdown().await.unwrap();
+}
+
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn the_key_file_is_owner_only_from_its_first_byte() {

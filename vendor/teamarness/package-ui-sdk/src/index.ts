@@ -1,3 +1,9 @@
+export * from "./links";
+export * from "./copy-icons";
+export * from "./panels";
+export * from "./remembered";
+import type { PackageLinks, PackageTier } from "./links";
+
 export const TEAMARNESS_THEME_TOKENS = Object.freeze([
   "--teamarness-color-background",
   "--teamarness-color-panel",
@@ -63,6 +69,163 @@ const PACKAGE_UI_KIT_CSS = `
     background: var(--teamarness-color-panel);
     color: var(--teamarness-color-text);
     padding: 1rem;
+  }
+  /* Copy controls: the shared icon, optionally followed by the action's text. */
+  .teamarness-copy-icon { display: inline-flex; vertical-align: -0.2em; }
+  .teamarness-copy-icon + .teamarness-copy-label { margin-inline-start: 0.4em; }
+  /* Inline copy link: faint at rest, fully visible on hover, focus, its host's hover or focus, and success. */
+  .teamarness-inline-copy-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.15rem;
+    border: 0;
+    border-radius: var(--teamarness-radius-control);
+    background: transparent;
+    color: var(--teamarness-color-text-muted);
+    font: inherit;
+    line-height: 0;
+    vertical-align: middle;
+    cursor: pointer;
+    opacity: 0.35;
+    transition: opacity 120ms ease, color 120ms ease;
+  }
+  .teamarness-inline-copy-link svg { width: 0.95rem; height: 0.95rem; }
+  .teamarness-inline-copy-link:hover,
+  .teamarness-inline-copy-link:focus-visible,
+  .teamarness-inline-copy-link[data-teamarness-copied],
+  .teamarness-inline-copy-host:hover .teamarness-inline-copy-link,
+  .teamarness-inline-copy-host:focus-within .teamarness-inline-copy-link {
+    opacity: 1;
+    color: var(--teamarness-color-text);
+  }
+  .teamarness-inline-copy-link[data-teamarness-copied] { color: var(--teamarness-color-accent); }
+  .teamarness-inline-copy-link:focus-visible { outline: 2px solid var(--teamarness-color-focus); outline-offset: 1px; }
+  @media (hover: none) { .teamarness-inline-copy-link { opacity: 0.7; } }
+  /* Panels: side panels around one main view (createPanelLayout). */
+  .teamarness-panels {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    color: var(--teamarness-color-text);
+  }
+  .teamarness-panel-side__header[hidden],
+  .teamarness-panel-side__body[hidden],
+  .teamarness-panel-strip[hidden],
+  .teamarness-panel-handle[hidden] { display: none; }
+  .teamarness-panels__main { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
+  .teamarness-panel-side {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    width: var(--teamarness-panel-width, 16rem);
+    min-width: 0;
+    min-height: 0;
+    background: var(--teamarness-color-panel);
+  }
+  .teamarness-panel-side[data-side="left"] { border-inline-end: 1px solid var(--teamarness-color-border); }
+  .teamarness-panel-side[data-side="right"] { border-inline-start: 1px solid var(--teamarness-color-border); }
+  .teamarness-panel-side[data-collapsed="true"] { width: 2rem; }
+  .teamarness-panel-side__header {
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    min-height: 2.5rem;
+    padding: 0.35rem 0.4rem 0.35rem 0.75rem;
+    border-bottom: 1px solid var(--teamarness-color-border);
+  }
+  .teamarness-panel-side__title {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--teamarness-color-text-muted);
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .teamarness-panel-side__actions { display: flex; align-items: center; gap: 0.2rem; }
+  .teamarness-panel-side__body { flex: 1 1 auto; min-height: 0; overflow: auto; }
+  .teamarness-panel-chevron,
+  .teamarness-panel-strip {
+    border: 0;
+    background: transparent;
+    color: var(--teamarness-color-text-muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .teamarness-panel-chevron {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    padding: 0;
+    border-radius: var(--teamarness-radius-control);
+  }
+  .teamarness-panel-strip {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.6rem 0;
+  }
+  .teamarness-panel-strip__title {
+    writing-mode: vertical-rl;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .teamarness-panel-chevron:hover,
+  .teamarness-panel-strip:hover {
+    color: var(--teamarness-color-text);
+    background: color-mix(in srgb, var(--teamarness-color-border) 45%, transparent);
+  }
+  .teamarness-panel-chevron:focus-visible,
+  .teamarness-panel-strip:focus-visible {
+    outline: 2px solid var(--teamarness-color-focus);
+    outline-offset: -2px;
+  }
+  .teamarness-panel-handle {
+    position: relative;
+    z-index: 1;
+    flex: none;
+    width: 6px;
+    margin-inline: -3px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .teamarness-panel-handle:hover,
+  .teamarness-panel-handle[data-dragging] {
+    background: color-mix(in srgb, var(--teamarness-color-accent) 55%, transparent);
+  }
+  .teamarness-panel-handle:focus-visible { outline: none; background: var(--teamarness-color-focus); }
+  /* A narrow frame: expanded side panels overlay the main view; collapsed strips stay in place. */
+  .teamarness-panels[data-layout="overlay"] > .teamarness-panel-side[data-collapsed="false"] {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    max-width: calc(100% - 2.5rem);
+    box-shadow: 0 0 1.25rem color-mix(in srgb, var(--teamarness-color-text) 22%, transparent);
+  }
+  .teamarness-panels[data-layout="overlay"] > .teamarness-panel-side[data-side="left"][data-collapsed="false"] {
+    inset-inline-start: 0;
+  }
+  .teamarness-panels[data-layout="overlay"] > .teamarness-panel-side[data-side="right"][data-collapsed="false"] {
+    inset-inline-end: 0;
   }
   .teamarness-stack { display: flex; flex-direction: column; gap: 0.75rem; }
   .teamarness-inline { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
@@ -280,6 +443,8 @@ export type PackagePresentation = Readonly<{
   version: string;
   displayName: string;
   source: "bundled" | "local";
+  /** Actual admission tier, supplied by the Host in mount contract 4. */
+  tier: PackageTier;
   trust: "application_bundled" | "trusted_native_code_v1";
   lifecycle: "active";
   /** A decimal string, as the Package Process Protocol and the Rust SDK carry it. */
@@ -407,10 +572,10 @@ export type PackageUiView = "main" | "settings";
 export const PACKAGE_UI_VIEWS: readonly PackageUiView[] = Object.freeze(["main", "settings"]);
 
 /**
- * The version of the mount contract this SDK describes. Version 2 added `view`; a UI written for
- * version 1 ignores it and keeps working.
+ * The version of the mount contract this SDK describes. Version 4 adds admission tier and optional
+ * linking. Version 3 added own-Package settings navigation; version 2 added `view`.
  */
-export const PACKAGE_UI_HOST_VERSION = 2;
+export const PACKAGE_UI_HOST_VERSION = 4;
 
 export type PackageMountContext = Readonly<{
   root: ShadowRoot;
@@ -421,6 +586,10 @@ export type PackageMountContext = Readonly<{
   uiHostVersion: number;
   themeTokens: readonly TeamarnessThemeToken[];
   client: PackageClient;
+  /** Omitted when own-Package Configuration is unavailable. An intent, not a completion promise. */
+  navigation?: Readonly<{ openSettings(): void }>;
+  /** Optional: feature-detect even on contract 4. Resource navigation requires a registered handler. */
+  links?: PackageLinks;
 }>;
 
 export type PackageUnmount = () => void | Promise<void>;

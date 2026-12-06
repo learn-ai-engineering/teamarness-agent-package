@@ -130,6 +130,26 @@
         "packages": { "type": "array", "maxItems": 32, "items": { "$ref": "#/$defs/packageView" } }
       }
     },
+    "panelLayoutEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "collapsed"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 0, "maximum": 4096 },
+        "collapsed": { "type": "boolean" }
+      }
+    },
+    "panelLayout": {
+      "type": "object",
+      "maxProperties": 16,
+      "propertyNames": { "type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$" },
+      "additionalProperties": { "$ref": "#/$defs/panelLayoutEntry" }
+    },
+    "viewState": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": { "layout": { "$ref": "#/$defs/panelLayout" } }
+    },
     "chat": {
       "type": "object",
       "additionalProperties": false,
@@ -224,6 +244,14 @@
         "required": ["text"],
         "properties": { "text": { "$ref": "#/$defs/draftText" } }
       },
+      "response": { "$ref": "#/$defs/empty" }
+    },
+    "agent.view.get": {
+      "request": { "$ref": "#/$defs/empty" },
+      "response": { "$ref": "#/$defs/viewState" }
+    },
+    "agent.view.set": {
+      "request": { "$ref": "#/$defs/viewState" },
       "response": { "$ref": "#/$defs/empty" }
     },
     "agent.packages.get": {

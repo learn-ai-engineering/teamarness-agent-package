@@ -1,4 +1,4 @@
-//! Content views over files in the Package's own Data Directory.
+//! Content views over Package files (1.0) and verified scoped Core blobs (1.1).
 //!
 //! A Package lists the files of a view — a content path, a SHA-256, a size and a source inside
 //! its Package Data Directory — and the Host serves exactly those files under
@@ -41,6 +41,16 @@ pub struct ContentFile {
     pub source: ContentSource,
 }
 
+/// One scoped Core blob in an owner-free verified view. Fetch preference and
+/// retention are separate explicit blob operations, never a side effect of open.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BlobContentFile {
+    pub path: String,
+    pub blob_id: String,
+    pub sha256: String,
+    pub size: u64,
+}
+
 /// An open view.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OpenedView {
@@ -81,11 +91,12 @@ fn decode_opened(value: &JsonValue) -> Result<OpenedView, BackendError> {
     Ok(OpenedView { view, url })
 }
 
-/// A typed client for `teamarness.content-views` 1.0.
+/// A typed client for `teamarness.content-views` 1.0–1.1.
 #[derive(Clone)]
 pub struct ContentViews {
     client: CapabilityClient,
     grant: String,
+    minor: u16,
 }
 
 impl ContentViews {
@@ -97,6 +108,7 @@ impl ContentViews {
     ) -> Result<Self, BackendError> {
         Ok(Self {
             grant: grant_for(initialization, IDENTITY)?,
+            minor: initialization.capability(IDENTITY).expect("grant").minor,
             client,
         })
     }
@@ -130,6 +142,52 @@ impl ContentViews {
             )
             .await?;
         decode_opened(&answer)
+    }
+
+    pub async fn open_blobs(
+        &self,
+        entry: &str,
+        files: &[BlobContentFile],
+    ) -> Result<OpenedView, BackendError> {
+        if self.minor < 1 {
+            return Err(BackendError::new(
+                "package.capability_version_unsupported",
+                false,
+                super::empty(),
+            ));
+        }
+        if files.is_empty()
+            || files.len() > MAX_FILES
+            || files.iter().any(|f| {
+                !is_lower_hex(&f.blob_id, 64)
+                    || !is_lower_hex(&f.sha256, 64)
+                    || f.size > 16 * 1024 * 1024
+            })
+            || files.iter().map(|f| f.size).sum::<u64>() > 64 * 1024 * 1024
+        {
+            return Err(invalid_request());
+        }
+        let files = files
+            .iter()
+            .map(|f| {
+                object([
+                    ("path", f.path.clone().into()),
+                    ("blobId", f.blob_id.clone().into()),
+                    ("sha256", f.sha256.clone().into()),
+                    ("size", f.size.into()),
+                ])
+            })
+            .collect();
+        decode_opened(
+            &self
+                .client
+                .call(
+                    &self.grant,
+                    "open_blobs",
+                    object([("entry", entry.into()), ("files", JsonValue::Array(files))]),
+                )
+                .await?,
+        )
     }
 
     /// Closes one of this generation's views. Returns whether it was still open.

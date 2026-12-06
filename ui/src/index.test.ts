@@ -6,9 +6,11 @@ import {
   createPackageRequestError,
   createTestMountContext,
 } from "@teamarness/package-ui-sdk/testing";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { Chat, PackageView, Settings, Status } from "./contract.generated";
+import contract from "../../ui-contract.json";
+
+import type { Chat, PackageView, Settings, Status, ViewState } from "./contract.generated";
 import { createAgentController, describeChatError, describeStatus, mount, type AgentUiState } from "./index";
 
 const AGENT_ID = "a".repeat(64);
@@ -42,8 +44,14 @@ function fakeBackend(input?: {
   refuseSend?: string;
   /** Every `agent.chat.send` takes its view at once but answers only after this. */
   holdSend?: Promise<void>;
+  /** The view state (panel layout) the Backend remembers at mount. */
+  view?: ViewState;
+  /** Every `agent.view.get` waits for this before it answers. */
+  holdViewGet?: Promise<void>;
+  /** The settings the Backend holds at mount. */
+  settings?: Settings;
 }) {
-  let settings = defaults();
+  let settings = input?.settings ?? defaults();
   let hasKey = false;
   let status: Status = input?.status ?? { state: "unconfigured" };
   const candidates = input?.candidates ?? [{ principalId: AGENT_ID, name: "Scout", bound: false }];
@@ -57,7 +65,9 @@ function fakeBackend(input?: {
   let packages: PackageView[] = input?.packages ?? [];
   let packageGets = 0;
   let draft = input?.draft ?? "";
+  let view: ViewState = input?.view ?? {};
   const fake = createFakePackageClient({
+    contract,
     requests: {
       "agent.settings.get": () => ({ settings, hasKey }),
       "agent.settings.set": (payload) => {
@@ -105,6 +115,14 @@ function fakeBackend(input?: {
       },
       "agent.chat.draft.set": (payload) => {
         draft = (payload as { text: string }).text;
+        return {};
+      },
+      "agent.view.get": async () => {
+        await input?.holdViewGet;
+        return view;
+      },
+      "agent.view.set": (payload) => {
+        view = payload as ViewState;
         return {};
       },
       "agent.chat.send": async (payload) => {
@@ -164,7 +182,7 @@ function fakeBackend(input?: {
     chat = next(view);
     await fake.emit("agent.chat.changes", chat satisfies PackageValue);
   };
-  return { fake, client: fake.client, reply, failTurn, publish, draft: () => draft, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
+  return { fake, client: fake.client, reply, failTurn, publish, draft: () => draft, view: () => view, updatePackages: (next: PackageView[]) => { packages = next; }, secretSeen: () => fake.calls.some((call) => JSON.stringify(call.payload).includes(SECRET)) };
 }
 
 function lastState(states: AgentUiState[]): AgentUiState {
@@ -215,7 +233,7 @@ describe("Agent Package UI controller", () => {
     controller.dispose();
   });
 
-  it("main loads only the status and the chat, and follows both", async () => {
+  it("main loads the chat, the status and the right panel's quick settings, and follows status and chat", async () => {
     const { fake, client } = fakeBackend();
     const states: AgentUiState[] = [];
     const controller = createAgentController(client, (state) => { states.push(state); }, "main");
@@ -223,13 +241,17 @@ describe("Agent Package UI controller", () => {
 
     expect(fake.calls.map((call) => call.operation)).toEqual([
       "agent.chat.draft.get",
+      "agent.view.get",
       "agent.status.get",
       "agent.chat.get",
       "agent.status.changes",
       "agent.chat.changes",
+      "agent.settings.get",
+      "agent.packages.get",
     ]);
-    expect(lastState(states).settings).toBeNull();
-    expect(lastState(states).packages).toBeNull();
+    expect(lastState(states).settings).toEqual(defaults());
+    expect(lastState(states).packages).toEqual([]);
+    expect(lastState(states).layout).toBeNull();
     expect(lastState(states).chat).toEqual({ entries: [], pending: false, revision: 0 });
 
     await fake.emit("agent.status.changes", { state: "no_agent" });
@@ -487,20 +509,122 @@ describe("Agent Package UI views and chat", () => {
     return { ...backend, root, chat: root, cleanup };
   }
 
-  it("mounts the main view as the chat only, without configuration", async () => {
-    const { fake, root, cleanup } = await mounted();
+  it("mounts the main view as the chat, with status and quick settings in a right panel and no configuration form", async () => {
+    const { root, cleanup } = await mounted();
     expect(root.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
     expect(root.querySelector("article.agent-page")?.getAttribute("data-view")).toBe("main");
     expect(root.querySelector("header.teamarness-page-header h1")?.textContent).toBe("Test Package");
-    expect(root.querySelector('section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
+    expect(root.querySelector('.teamarness-panels__main section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
+    const side = root.querySelector('.teamarness-panel-side[data-side="right"][data-panel-id="agent"]');
+    expect(side?.querySelector('[data-role="status"]')).not.toBeNull();
+    expect(side?.querySelector('[data-role="packages"]')).not.toBeNull();
+    expect(side?.querySelector('[data-role="model-summary"]')).not.toBeNull();
     expect(root.querySelector("form.agent-settings")).toBeNull();
     for (const name of ["agent", "endpointBaseUrl", "model", "apiKey"]) {
       expect(root.querySelector(`[name="${name}"]`)).toBeNull();
     }
-    expect(root.querySelector('[data-role="packages"]')).toBeNull();
-    const operations = fake.calls.map((call) => call.operation);
-    expect(operations).not.toContain("agent.settings.get");
-    expect(operations).not.toContain("agent.packages.get");
+    await cleanup();
+  });
+
+  describe("page layout", () => {
+    /** The Agent's own stylesheet text, as the mount adopted it (the test DOM rewrites var() shorthands). */
+    let adoptedCss: string[] = [];
+    const agentCss = (): string => adoptedCss.at(-1) ?? "";
+    beforeEach(() => {
+      adoptedCss = [];
+      const replaceSync = CSSStyleSheet.prototype.replaceSync;
+      vi.spyOn(CSSStyleSheet.prototype, "replaceSync").mockImplementation(function (this: CSSStyleSheet, css) {
+        adoptedCss.push(css);
+        replaceSync.call(this, css);
+      });
+    });
+    afterEach(() => vi.restoreAllMocks());
+
+    it("uses the Package page header of the other Packages: only the title, with a separator below it", async () => {
+      const { root, cleanup } = await mounted();
+      const header = root.querySelector<HTMLElement>("article.agent-page > header.teamarness-page-header");
+      if (!header) throw new Error("header missing");
+      // Only the kit title: no subtitle, no status (the Agent has none) and no endpoint line.
+      expect(Array.from(header.children).map((child) => `${child.tagName}.${child.className}`)).toEqual(["H1.teamarness-page-title"]);
+      expect(header.querySelector(".teamarness-page-subtitle")).toBeNull();
+      expect(root.textContent).not.toContain("A private conversation");
+      expect(root.textContent).not.toContain("Nothing here is posted to a Channel");
+      // The Conversations header: a flex row, its padding and title size, and a border below it.
+      const style = getComputedStyle(header);
+      expect(style.display).toBe("flex");
+      expect(style.alignItems).toBe("center");
+      expect(style.paddingTop).toBe("13.6px");
+      expect(style.paddingLeft).toBe("22.4px");
+      // The separator uses a theme token, which the test DOM does not resolve, so read the rule itself.
+      const css = agentCss();
+      expect(css).toMatch(/\.agent-page\[data-view="main"\] > \.teamarness-page-header \{[^}]*border-bottom: 1px solid var\(--teamarness-color-border\)/);
+      const title = getComputedStyle(header.querySelector("h1")!);
+      expect(title.fontSize).toBe("22.4px");
+      expect(title.marginTop).toBe("0px");
+      await cleanup();
+    });
+
+    it("centres the chat body at about 72% of the main view, relaxing to a minimum width in narrow frames", async () => {
+      const { root, cleanup } = await mounted();
+      const chat = root.querySelector<HTMLElement>(".agent-main.teamarness-panels__main > section.agent-chat");
+      if (!chat) throw new Error("chat body missing");
+      // The transcript and the composer are both inside the width-constrained body.
+      expect(chat.querySelector('[data-role="chat-log"]')).not.toBeNull();
+      expect(chat.querySelector('textarea[name="chatMessage"]')).not.toBeNull();
+      const style = getComputedStyle(chat);
+      expect(style.width).toBe("72%");
+      expect(style.minWidth).toBe("min(100%, 544px)");
+      expect(style.getPropertyValue("margin-inline")).toBe("auto");
+      // Below the kit's overlay width the chat takes the whole main view.
+      const css = agentCss();
+      expect(css).toMatch(/@media \(max-width: 759px\) \{ \.agent-chat \{ width: 100%; \} \}/);
+      await cleanup();
+    });
+  });
+
+  it("explains the send keys from an information control beside the Message label, not under the box", async () => {
+    const { root, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
+    const input = root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    if (!input) throw new Error("chat input missing");
+    const hintText = "Enter sends; Shift+Enter adds a line. Supports Markdown.";
+    // Nothing under the box repeats the hint.
+    const form = input.closest("form");
+    expect(Array.from(form?.querySelectorAll(".teamarness-help") ?? []).map((node) => node.textContent)).not.toContain(hintText);
+    let after: Element | null = input.nextElementSibling;
+    while (after) {
+      expect(after.textContent).not.toContain("Shift+Enter");
+      after = after.nextElementSibling;
+    }
+    // The information control sits beside the label, before the box.
+    const info = root.querySelector<HTMLButtonElement>("button.chat-hint-info");
+    if (!info) throw new Error("information control missing");
+    expect(info.getAttribute("aria-label")).toBe("About sending messages");
+    expect(info.closest("label")).toBeNull();
+    const label = input.labels?.[0];
+    expect(label?.parentElement?.contains(info)).toBe(true);
+    expect(info.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The hint stays the textarea's description, and the control's.
+    const tooltipId = info.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    expect(input.getAttribute("aria-describedby")).toBe(tooltipId);
+    const tooltip = root.getElementById(tooltipId!);
+    expect(tooltip?.getAttribute("role")).toBe("tooltip");
+    expect(tooltip?.textContent).toBe(hintText);
+    expect(tooltip?.hidden).toBe(true);
+    // Hover, focus and click show it; Escape dismisses it.
+    const wrapper = info.parentElement!;
+    wrapper.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(tooltip?.hidden).toBe(false);
+    wrapper.dispatchEvent(new MouseEvent("mouseleave"));
+    expect(tooltip?.hidden).toBe(true);
+    info.dispatchEvent(new FocusEvent("focus"));
+    expect(tooltip?.hidden).toBe(false);
+    info.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(tooltip?.hidden).toBe(true);
+    info.click();
+    expect(tooltip?.hidden).toBe(false);
+    info.dispatchEvent(new FocusEvent("blur"));
+    expect(tooltip?.hidden).toBe(true);
     await cleanup();
   });
 
@@ -519,6 +643,8 @@ describe("Agent Package UI views and chat", () => {
     const operations = fake.calls.map((call) => call.operation);
     expect(operations).not.toContain("agent.chat.get");
     expect(operations).not.toContain("agent.chat.changes");
+    expect(operations).not.toContain("agent.view.get");
+    expect(root.querySelector(".teamarness-panels")).toBeNull();
     await cleanup();
   });
 
@@ -542,11 +668,47 @@ describe("Agent Package UI views and chat", () => {
     await cleanup();
   });
 
+  it("leaves IME composition Enter to the textarea, and ignores Enter with nothing to send or Send disabled", async () => {
+    const ready = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
+    const input = ready.chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    if (!input) throw new Error("chat input missing");
+    const submit = vi.spyOn(input.form!, "requestSubmit");
+    const press = (init: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+      input.dispatchEvent(event);
+      return event;
+    };
+    input.value = "konnichiwa";
+    expect(press({ isComposing: true }).defaultPrevented).toBe(false);
+    expect(press({ keyCode: 229 }).defaultPrevented).toBe(false);
+    // An empty composer does nothing; submitting would show the "fill out this field" bubble.
+    input.value = "";
+    expect(press().defaultPrevented).toBe(true);
+    input.value = "  \n ";
+    expect(press().defaultPrevented).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+    await flush();
+    expect(ready.fake.calls.some((call) => call.operation === "agent.chat.send")).toBe(false);
+    await ready.cleanup();
+
+    // Before the Agent is configured, Send is disabled and Enter sends nothing.
+    const unconfigured = await mounted();
+    const blocked = unconfigured.chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]')!;
+    expect(unconfigured.chat.querySelector<HTMLButtonElement>('button[data-action="send-chat"]')?.disabled).toBe(true);
+    const blockedSubmit = vi.spyOn(blocked.form!, "requestSubmit");
+    blocked.value = "hello";
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    blocked.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(blockedSubmit).not.toHaveBeenCalled();
+    await unconfigured.cleanup();
+  });
+
   it("sends with Enter, shows the reply under the Agent's name and clears the conversation", async () => {
     const { fake, reply, publish, chat, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
     const input = chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
     if (!input) throw new Error("chat input missing");
-    expect(input.closest("label")?.textContent).toContain("Message");
+    expect(input.labels?.[0]?.textContent).toBe("Message");
     expect(chat.querySelector('[data-role="chat-empty"]')?.textContent).toBe("No messages yet. Say hello.");
 
     // Shift+Enter is a newline, not a send.
@@ -1122,3 +1284,187 @@ async function flush(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 0));
   await new Promise((resolve) => setTimeout(resolve, 0));
 }
+
+// Verifies: shell-refresh Phase 7 (AC6) — the chat is the main view; status and quick settings sit
+// in a right panel that collapses, resizes and remembers its layout across a remount, without
+// touching the chat draft. The Agent reports no Current Resource, so Copy link copies its root.
+describe("Agent Package UI right panel (shell-refresh)", () => {
+  const READY: Status = { state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } };
+  const WAIT = { timeout: 2000, interval: 10 };
+  const PACKAGES: PackageView[] = [
+    { contract: "dev.teamarness.documents#agent", name: "Documents", description: "Read and revise Documents.", available: true, enabled: false, major: 1, enabledMajor: null },
+  ];
+
+  async function mountOn(
+    backend: ReturnType<typeof fakeBackend>,
+    extra?: { links?: Parameters<typeof createTestMountContext>[0]["links"]; navigation?: { openSettings(): void } },
+  ) {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const unmount = await mount(createTestMountContext({ root, client: backend.client, ...extra }));
+    const side = () => root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    const input = () => root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    const cleanup = async () => {
+      await unmount();
+      host.remove();
+    };
+    return { root, side, input, cleanup };
+  }
+
+  const viewSets = (backend: ReturnType<typeof fakeBackend>) =>
+    backend.fake.calls.filter((call) => call.operation === "agent.view.set").map((call) => call.payload);
+
+  it("restores a remembered layout on mount", async () => {
+    const backend = fakeBackend({ status: READY, view: { layout: { agent: { width: 360, collapsed: true } } } });
+    const view = await mountOn(backend);
+    await vi.waitFor(() => expect(view.side()?.dataset.collapsed).toBe("true"), WAIT);
+    expect(view.side()?.style.getPropertyValue("--teamarness-panel-width")).toBe("360px");
+    expect(view.root.querySelector(".teamarness-panel-strip")?.hasAttribute("hidden")).toBe(false);
+    expect(viewSets(backend)).toEqual([]);
+    await view.cleanup();
+  });
+
+  it("collapses and expands from the panel and remembers the layout across a remount", async () => {
+    const backend = fakeBackend({ status: READY });
+    const first = await mountOn(backend);
+    expect(first.side()?.dataset.collapsed).toBe("false");
+    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    expect(first.side()?.dataset.collapsed).toBe("true");
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
+    await first.cleanup();
+
+    const second = await mountOn(backend);
+    await vi.waitFor(() => expect(second.side()?.dataset.collapsed).toBe("true"), WAIT);
+    second.root.querySelector<HTMLButtonElement>(".teamarness-panel-strip")?.click();
+    expect(second.side()?.dataset.collapsed).toBe("false");
+    await second.cleanup();
+    // The unmount flushes the change at once.
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: false } } }), WAIT);
+  });
+
+  it("collapses to a strip with its title at the top, no visible content, that expands from anywhere", async () => {
+    const backend = fakeBackend({ status: READY, packages: PACKAGES });
+    const view = await mountOn(backend);
+    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    const side = view.side();
+    if (!side) throw new Error("panel missing");
+    expect(side.dataset.collapsed).toBe("true");
+    const shown = (element: Element): boolean => getComputedStyle(element).display !== "none";
+    const body = side.querySelector<HTMLElement>(".teamarness-panel-side__body");
+    const strip = side.querySelector<HTMLButtonElement>(".teamarness-panel-strip");
+    if (!body || !strip) throw new Error("panel parts missing");
+    // The body and header are hidden, and the Agent's own styles do not show them again.
+    expect(body.hidden).toBe(true);
+    expect(shown(body)).toBe(false);
+    expect(shown(side.querySelector(".teamarness-panel-side__header")!)).toBe(false);
+    // The strip is the only thing shown, so its vertical title starts at the top.
+    expect(Array.from(side.children).filter(shown)).toEqual([strip]);
+    expect(shown(strip)).toBe(true);
+    expect(strip.querySelector(".teamarness-panel-strip__title")?.textContent).toBe("Agent");
+    // A click anywhere on the strip, here on its title, expands the panel.
+    strip.querySelector<HTMLElement>(".teamarness-panel-strip__title")?.click();
+    expect(side.dataset.collapsed).toBe("false");
+    expect(shown(body)).toBe(true);
+    expect(getComputedStyle(body).display).toBe("flex");
+    expect(shown(strip)).toBe(false);
+    await view.cleanup();
+  });
+
+  it("resizes by keyboard and remembers the width", async () => {
+    const backend = fakeBackend({ status: READY });
+    const view = await mountOn(backend);
+    const handle = view.root.querySelector<HTMLElement>('.teamarness-panel-handle[data-panel-id="agent"]');
+    // The right panel grows when its edge moves left.
+    handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    await view.cleanup();
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 316, collapsed: false } } }), WAIT);
+  });
+
+  it("keeps the person's change when the remembered layout arrives late", async () => {
+    let release!: () => void;
+    const holdViewGet = new Promise<void>((resolve) => { release = resolve; });
+    const backend = fakeBackend({ status: READY, holdViewGet, view: { layout: { agent: { width: 400, collapsed: false } } } });
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    const mounting = mount(createTestMountContext({ root, client: backend.client }));
+    await vi.waitFor(() => expect(root.querySelector(".teamarness-panel-chevron")).not.toBeNull(), WAIT);
+    root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    release();
+    const unmount = await mounting;
+    const side = root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    expect(side?.dataset.collapsed).toBe("true");
+    expect(side?.style.getPropertyValue("--teamarness-panel-width")).toBe("300px");
+    await unmount();
+    host.remove();
+    await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
+  });
+
+  it("leaves the chat draft alone when the panel collapses, and restores both after a remount", async () => {
+    const backend = fakeBackend({ status: READY, draft: "keep me" });
+    const first = await mountOn(backend);
+    await vi.waitFor(() => expect(first.input()?.value).toBe("keep me"), WAIT);
+    const input = first.input();
+    if (!input) throw new Error("chat input missing");
+    input.value = "keep me, edited";
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    expect(first.input()).toBe(input);
+    expect(input.value).toBe("keep me, edited");
+    await first.cleanup();
+    await vi.waitFor(() => expect(backend.draft()).toBe("keep me, edited"), WAIT);
+
+    const second = await mountOn(backend);
+    await vi.waitFor(() => expect(second.input()?.value).toBe("keep me, edited"), WAIT);
+    await vi.waitFor(() => expect(second.side()?.dataset.collapsed).toBe("true"), WAIT);
+    await second.cleanup();
+  });
+
+  it("shows the status, the model and the Package switches in the panel, and opens the Configuration", async () => {
+    const openSettings = vi.fn();
+    const backend = fakeBackend({
+      status: READY,
+      packages: PACKAGES,
+      settings: { ...defaults(), model: "deepseek/deepseek-chat" },
+    });
+    const view = await mountOn(backend, { navigation: { openSettings } });
+    const side = view.side();
+    expect(side?.querySelector('[data-role="status"]')?.textContent).toBe("Ready: Scout.");
+    expect(side?.querySelector('[data-role="model-summary"]')?.textContent).toContain("deepseek/deepseek-chat");
+    const toggle = side?.querySelector<HTMLInputElement>('.package-switch[data-contract="dev.teamarness.documents#agent"]');
+    expect(toggle?.checked).toBe(false);
+    if (!toggle) throw new Error("switch missing");
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    await vi.waitFor(() => expect(side?.querySelector<HTMLInputElement>(".package-switch")?.checked).toBe(true), WAIT);
+    expect(backend.fake.calls.filter((call) => call.operation === "agent.packages.set").map((call) => call.payload))
+      .toEqual([{ contract: "dev.teamarness.documents#agent", enabled: true, major: 1 }]);
+    side?.querySelector<HTMLButtonElement>('button[data-action="open-settings"]')?.click();
+    expect(openSettings).toHaveBeenCalledTimes(1);
+    await view.cleanup();
+  });
+
+  it("offers no Configuration button when the Shell gives no settings navigation", async () => {
+    const view = await mountOn(fakeBackend({ status: READY }));
+    expect(view.side()?.querySelector('button[data-action="open-settings"]')).toBeNull();
+    await view.cleanup();
+  });
+
+  it("reports no Current Resource, so the Shell's Copy link copies the Agent root", async () => {
+    const setCurrentResource = vi.fn();
+    const copyLink = vi.fn();
+    const links = {
+      initialTarget: null,
+      onNavigate: () => () => undefined,
+      setCurrentResource,
+      follow: vi.fn(),
+      copyLink,
+    };
+    const view = await mountOn(fakeBackend({ status: READY }), { links });
+    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    await view.cleanup();
+    expect(setCurrentResource.mock.calls.filter(([resource]) => resource !== null)).toEqual([]);
+    expect(copyLink).not.toHaveBeenCalled();
+  });
+});

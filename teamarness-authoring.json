@@ -1,16 +1,16 @@
 {
   "templateVersion": 2,
-  "packageProcessProtocol": "1.0",
-  "uiHostVersion": 2,
+  "packageProcessProtocol": "1.1",
+  "uiHostVersion": 4,
   "sdkSource": "vendored-from-teamarness-checkout",
   "sdkUpgrade": "unsupported-in-place",
-  "sdkRevision": "74d1f0bdfed48c8ddf35a0dfbcfa5a4fc7cc583d",
+  "sdkRevision": "f44368987da356bab08fca8a1a5bd4c1a4231e47",
   "sdkRevisionDirty": false,
   "vendorDigests": {
-    "package-contract": "sha256:31da1e3e4d8818eaea5a65f33bbeb663eb6562648dbabdd3d457c9e94a94c26e",
-    "package-protocol": "sha256:7efa14b378b1297a4bdb5820a44b4697e9baf5c9124a37beb59ef352a92ec9b5",
-    "package-sdk": "sha256:7001fee6f5269d796f718a48b23fbf5c88c9d8b8dc5e8999b58b4addb5f47bd9",
-    "package-ui-sdk": "sha256:ade3f0037675dc03c5a948a74b7d21ab5fc1e5e760fe9024a523469d0fd032cc"
+    "package-contract": "sha256:f046a1a4d718a4606ad4425912728b472ac785ed3ac05c35c389336413973713",
+    "package-protocol": "sha256:3a333b250eb231edcda6320cc74737d01d23fd02302f0c881e316ee6add80801",
+    "package-sdk": "sha256:dc4399a99dbf8a1ab9b410501c731c4a0daf1fa3102506d7e868c6c32163eae3",
+    "package-ui-sdk": "sha256:1e6bdce4a134a2a874892d0bba26afd7761e703d4aaa9e96e0551666cb7419ce"
   },
   "requestNamespace": "agent"
 }
