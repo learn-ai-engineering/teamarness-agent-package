@@ -50,6 +50,8 @@ function fakeBackend(input?: {
   holdViewGet?: Promise<void>;
   /** The settings the Backend holds at mount. */
   settings?: Settings;
+  /** Every `agent.settings.get` waits for this before it answers. */
+  holdSettingsGet?: Promise<void>;
 }) {
   let settings = input?.settings ?? defaults();
   let hasKey = false;
@@ -69,7 +71,10 @@ function fakeBackend(input?: {
   const fake = createFakePackageClient({
     contract,
     requests: {
-      "agent.settings.get": () => ({ settings, hasKey }),
+      "agent.settings.get": async () => {
+        await input?.holdSettingsGet;
+        return { settings, hasKey };
+      },
       "agent.settings.set": (payload) => {
         const next = (payload as { settings: Settings }).settings;
         if (!next.endpointBaseUrl.startsWith("http")) {
@@ -258,6 +263,27 @@ describe("Agent Package UI controller", () => {
     expect(lastState(states).status).toEqual({ state: "no_agent" });
     await fake.emit("agent.chat.changes", { entries: [{ id: 1, role: "user", content: "hi" }], pending: true, revision: 1 });
     expect(lastState(states).chat?.pending).toBe(true);
+    controller.dispose();
+  });
+
+  it("main loads Packages without waiting for the model summary", async () => {
+    let releaseSettings!: () => void;
+    const holdSettingsGet = new Promise<void>((resolve) => { releaseSettings = resolve; });
+    const packages: PackageView[] = [];
+    const { fake, client } = fakeBackend({ holdSettingsGet, packages });
+    const states: AgentUiState[] = [];
+    const controller = createAgentController(client, (state) => { states.push(state); }, "main");
+    const started = controller.start();
+
+    await vi.waitFor(() => {
+      expect(fake.calls.map((call) => call.operation)).toContain("agent.packages.get");
+      expect(lastState(states).packagesBusy).toBe(false);
+    });
+    expect(lastState(states).settings).toBeNull();
+
+    releaseSettings();
+    await started;
+    expect(lastState(states).settings).toEqual(defaults());
     controller.dispose();
   });
 

@@ -355,10 +355,14 @@ export function createAgentController(
           });
           return { status, chat: newerChat(chat) };
         });
-        await loadModelSummary();
-        // A Packages failure stays in its own section; the chat still works.
-        await packagesRequest(async () => (await typed.request("agent.packages.get", {})).packages);
-        await Promise.all([draftLoad, layoutLoad]);
+        // The right panel's model summary and Packages load side by side; each failure stays
+        // in its own section, so a slow one never holds up the other or the chat.
+        await Promise.all([
+          loadModelSummary(),
+          packagesRequest(async () => (await typed.request("agent.packages.get", {})).packages),
+          draftLoad,
+          layoutLoad,
+        ]);
         return;
       }
       await run(async () => {
