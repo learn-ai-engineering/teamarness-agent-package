@@ -624,6 +624,7 @@ describe("Agent Package UI views and chat", () => {
     info.click();
     expect(tooltip?.hidden).toBe(false);
     info.dispatchEvent(new FocusEvent("blur"));
+    expect(tooltip?.hidden).toBe(true);
     await cleanup();
   });
 
@@ -665,6 +666,42 @@ describe("Agent Package UI views and chat", () => {
     expect(chat.querySelector('[data-role="chat-empty"]')?.textContent).toBe("No messages yet. Say hello.");
     expect(send()?.disabled).toBe(false);
     await cleanup();
+  });
+
+  it("leaves IME composition Enter to the textarea, and ignores Enter with nothing to send or Send disabled", async () => {
+    const ready = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
+    const input = ready.chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    if (!input) throw new Error("chat input missing");
+    const submit = vi.spyOn(input.form!, "requestSubmit");
+    const press = (init: KeyboardEventInit = {}): KeyboardEvent => {
+      const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true, ...init });
+      input.dispatchEvent(event);
+      return event;
+    };
+    input.value = "konnichiwa";
+    expect(press({ isComposing: true }).defaultPrevented).toBe(false);
+    expect(press({ keyCode: 229 }).defaultPrevented).toBe(false);
+    // An empty composer does nothing; submitting would show the "fill out this field" bubble.
+    input.value = "";
+    expect(press().defaultPrevented).toBe(true);
+    input.value = "  \n ";
+    expect(press().defaultPrevented).toBe(true);
+    expect(submit).not.toHaveBeenCalled();
+    await flush();
+    expect(ready.fake.calls.some((call) => call.operation === "agent.chat.send")).toBe(false);
+    await ready.cleanup();
+
+    // Before the Agent is configured, Send is disabled and Enter sends nothing.
+    const unconfigured = await mounted();
+    const blocked = unconfigured.chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]')!;
+    expect(unconfigured.chat.querySelector<HTMLButtonElement>('button[data-action="send-chat"]')?.disabled).toBe(true);
+    const blockedSubmit = vi.spyOn(blocked.form!, "requestSubmit");
+    blocked.value = "hello";
+    const event = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    blocked.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(true);
+    expect(blockedSubmit).not.toHaveBeenCalled();
+    await unconfigured.cleanup();
   });
 
   it("sends with Enter, shows the reply under the Agent's name and clears the conversation", async () => {

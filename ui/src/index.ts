@@ -1230,11 +1230,15 @@ function chatView(context: PackageMountContext): AgentView {
       });
     };
     const onDraftInput = (): void => { controller.editDraft(chatInput.value); };
+    // Enter sends and Shift+Enter keeps the new line. Enter that confirms an IME composition
+    // (keyCode 229 in browsers that report it so) never sends. Enter with nothing to send, or
+    // while Send is disabled, does nothing; submitting would show the browser's "fill out this
+    // field" bubble.
     const onChatKey = (event: KeyboardEvent): void => {
-      if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-        event.preventDefault();
-        chatForm.requestSubmit();
-      }
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      if (sendButton.disabled || chatInput.value.trim() === "") return;
+      chatForm.requestSubmit();
     };
     const onClearChat = (): void => { void controller.clearChat(); };
     controllerForLayout = controller;
