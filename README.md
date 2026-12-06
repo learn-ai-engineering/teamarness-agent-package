@@ -98,11 +98,11 @@ These stable codes can appear:
 
 ### SDK provenance and retained fixtures
 
-The approved SDK snapshot comes from clean Host revision `f44368987da356bab08fca8a1a5bd4c1a4231e47` (the `shell-refresh` SDK 0.2.0 commit: UI host contract 4, panels, remembered state, inline copy links). It replaced the package-ports 2.0 snapshot from `74d1f0bdfed48c8ddf35a0dfbcfa5a4fc7cc583d`. Until that Host branch merges, `f443689` is a local, unpushed commit; if the branch is rewritten, re-pin `revision` in `scripts/refresh-sdk.mjs` to the rewritten commit and refresh again. This controlled migration uses the canonical generator's complete production tree sets, dependency declarations, notices, and digest conventions:
+The approved SDK snapshot comes from clean Host revision `52a711d0f212c928fd0cbc9c25b97b4c3aaa8e77`, the Host `main` merge of `shell-refresh` released as v0.2.0. It carries SDK 0.2.0: UI host contract 4, panels, remembered state and inline copy links. It replaced the pre-merge branch snapshot `f44368987da356bab08fca8a1a5bd4c1a4231e47`, which lacked the hidden-panel rule and the README update. This controlled migration uses the canonical generator's complete production tree sets, dependency declarations, notices, and digest conventions:
 
 ```sh
-git -C /path/to/Host worktree add --detach /tmp/host-f443689 f443689
-node scripts/refresh-sdk.mjs /tmp/host-f443689
+git -C /path/to/Host worktree add --detach /tmp/host-52a711d 52a711d
+node scripts/refresh-sdk.mjs /tmp/host-52a711d
 node /path/to/Host/scripts/create-package.mjs --vendor-report "$PWD"
 npm run check:vendor
 ```

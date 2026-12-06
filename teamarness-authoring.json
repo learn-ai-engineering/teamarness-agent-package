@@ -4,13 +4,13 @@
   "uiHostVersion": 4,
   "sdkSource": "vendored-from-teamarness-checkout",
   "sdkUpgrade": "unsupported-in-place",
-  "sdkRevision": "f44368987da356bab08fca8a1a5bd4c1a4231e47",
+  "sdkRevision": "52a711d0f212c928fd0cbc9c25b97b4c3aaa8e77",
   "sdkRevisionDirty": false,
   "vendorDigests": {
     "package-contract": "sha256:f046a1a4d718a4606ad4425912728b472ac785ed3ac05c35c389336413973713",
     "package-protocol": "sha256:3a333b250eb231edcda6320cc74737d01d23fd02302f0c881e316ee6add80801",
     "package-sdk": "sha256:dc4399a99dbf8a1ab9b410501c731c4a0daf1fa3102506d7e868c6c32163eae3",
-    "package-ui-sdk": "sha256:1e6bdce4a134a2a874892d0bba26afd7761e703d4aaa9e96e0551666cb7419ce"
+    "package-ui-sdk": "sha256:547785786f0ea7177733dee2b3b9717a0c21a3d811489065f63de12ecaf4db2c"
   },
   "requestNamespace": "agent"
 }

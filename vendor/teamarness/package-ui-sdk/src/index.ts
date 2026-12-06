@@ -114,10 +114,12 @@ const PACKAGE_UI_KIT_CSS = `
     overflow: hidden;
     color: var(--teamarness-color-text);
   }
+  /* !important: a Package often styles these parts (for example \`display: flex\` on the body) with equal
+     specificity in a sheet adopted after the kit, which would otherwise show a collapsed panel's content. */
   .teamarness-panel-side__header[hidden],
   .teamarness-panel-side__body[hidden],
   .teamarness-panel-strip[hidden],
-  .teamarness-panel-handle[hidden] { display: none; }
+  .teamarness-panel-handle[hidden] { display: none !important; }
   .teamarness-panels__main { flex: 1 1 auto; min-width: 0; min-height: 0; overflow: auto; }
   .teamarness-panel-side {
     display: flex;

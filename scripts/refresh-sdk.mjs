@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const revision = "f44368987da356bab08fca8a1a5bd4c1a4231e47";
+const revision = "52a711d0f212c928fd0cbc9c25b97b4c3aaa8e77";
 const source = resolve(process.argv[2] ?? "");
 const git = (...args) => execFileSync("git", ["-C", source, ...args], { encoding: "utf8" }).trim();
 if (git("rev-parse", "HEAD") !== revision || git("status", "--porcelain") !== "") {

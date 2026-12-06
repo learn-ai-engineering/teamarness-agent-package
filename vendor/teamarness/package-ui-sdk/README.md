@@ -51,7 +51,7 @@ Do not use Tauri, URLs or parent DOM access as a fallback. Test the offered case
 
 ## Internal Links (mount contract 4)
 
-An Internal Link identifies a destination in the current Workspace, not a permission or an availability promise. Its canonical form is `teamarness://<package-identity>.<team|personal>/<segments>[#fragment]`. `context.package.tier` is the Host's actual admission tier. Never infer it from `source`: a local Team override is still Team.
+An Internal Link identifies a destination in the current Workspace, not a permission or an availability promise. Its canonical form is `teamarness://<package-identity>.<team|personal>/<segments>[#fragment]`. The Package root, `teamarness://<package-identity>.<team|personal>/` with no segments and no fragment, names the Package's main view with no target (ADR 0055). `context.package.tier` is the Host's actual admission tier. Never infer it from `source`: a local Team override is still Team.
 
 `LinkTarget` holds decoded `segments` and an optional decoded `fragment`. `InternalLink` adds `packageIdentity` and `tier`. `CurrentResource` holds a `target` and a plain-text `label`. The Package owns path validation, resource lookup, and presentation. The Shell owns Workspace capture, exact-tier routing, lifecycle checks, and clipboard access. No target data returns to the source Package.
 
@@ -68,9 +68,9 @@ An Internal Link identifies a destination in the current Workspace, not a permis
 
 `MAX_INTERNAL_LINK_BYTES` is 8192; `MAX_LINK_LABEL_BYTES` is 512 before Markdown escaping. Identity follows the existing reverse-DNS grammar: at least two lowercase labels, each starting with a letter, containing letters, digits or hyphens, never ending with a hyphen, at most 63 bytes each and 128 bytes overall.
 
-The parser rejects credentials, ports, query delimiters, surrounding whitespace, empty paths/segments/fragments, trailing slashes, controls, invalid UTF-8/escapes, dot segments, and decoded slash or backslash inside a segment. Encoded percent signs decode once: `%252F` is the literal target text `%2F`, not a slash. A fragment is a nonempty UTF-8 value with no controls. Literal question marks in target data must be encoded. Stored Markdown destinations are not rewritten into canonical form by rendering.
+The parser accepts the root, a single slash after the authority with nothing after it, as `segments: []`, and `formatInternalLink` with `segments: []` and no fragment formats it. It rejects a root with a fragment, credentials, ports, query delimiters, surrounding whitespace, empty segments/fragments, other trailing slashes, controls, invalid UTF-8/escapes, dot segments, and decoded slash or backslash inside a segment. Encoded percent signs decode once: `%252F` is the literal target text `%2F`, not a slash. A fragment is a nonempty UTF-8 value with no controls. Literal question marks in target data must be encoded. Stored Markdown destinations are not rewritten into canonical form by rendering.
 
-The first segment `_` is reserved to the Shell: `/_/about` and `/_/configuration`. Other reserved paths fail at navigation. The parser does not validate Package path vocabulary. Stable full IDs, not names or short references, make resource addresses survive renames and moves. Shared path meanings remain compatible across bridge versions.
+The first segment `_` is reserved to the Shell: `/_/about` and `/_/configuration`. Other reserved paths fail at navigation. The Shell opens a root itself: a navigation handler never receives an empty target, and the frame bridge refuses one from `setCurrentResource` and `copyLink`. The authority `shell` has no dot, so the parser rejects Shell page addresses such as `teamarness://shell/home`; only the Shell handles them. The parser does not validate Package path vocabulary. Stable full IDs, not names or short references, make resource addresses survive renames and moves. Shared path meanings remain compatible across bridge versions.
 
 ```ts
 formatInternalLinkMarkdown({
@@ -97,7 +97,7 @@ Initial delivery waits for successful mount completion and registration. Handler
 
 The runtime delivers a cold target once after `mount()` returns and a handler is registered. Registration may finish later within the 10-second budget. Without a handler, resource navigation reports “This Package does not support resource links.” Shell-owned About and Configuration remain available. Do not await delivery from inside `mount()`, because delivery waits for mount completion.
 
-Copy requests allow one outstanding operation per frame and expire after 10 seconds. Disposal resolves an outstanding request as failure. Follow intents retain only the latest pending destination; neither following nor copying grants clipboard, parent-DOM, or destination-data access. A same-Package main-view link reuses the live frame; ordinary sidebar selection still remounts it.
+Copy requests allow one outstanding operation per frame and expire after 10 seconds. Disposal resolves an outstanding request as failure. Follow intents retain only the latest pending destination; neither following nor copying grants clipboard, parent-DOM, or destination-data access. A same-Package main-view link reuses the live frame; ordinary Package selection, from the address bar or Home, still remounts it.
 
 Known metadata may remain linkable while content is pending, but an unconfirmed heading cannot. Preserve existing drafts and edit behavior. Follow/copy authority expires with the live mount, Workspace, and process generation. Clean up handlers and anchor listeners during unmount. For rendered Markdown, attach the anchor helper only after sanitization; keep editor modifier-click policy in the editor adapter. Neither rendering nor registration performs a destination lookup.
 
