@@ -1119,7 +1119,7 @@ function chatView(context: PackageMountContext): AgentView {
   sendButton.type = "submit";
   const clearChatButton = button("Clear conversation", "clear-chat", "secondary");
   chatRow.append(sendButton, clearChatButton);
-  chatForm.append(hintedField("Message", chatInput, "About sending messages", "Enter sends; Shift+Enter adds a line."), chatRow);
+  chatForm.append(hintedField("Message", chatInput, "About sending messages", "Enter sends; Shift+Enter adds a line. Supports Markdown."), chatRow);
   chatSection.append(chatEmpty, chatLog, chatMessage, chatFailedActivity, chatForm);
 
   // The right panel: status and quick settings.

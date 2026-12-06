@@ -586,7 +586,7 @@ describe("Agent Package UI views and chat", () => {
     const { root, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
     const input = root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
     if (!input) throw new Error("chat input missing");
-    const hintText = "Enter sends; Shift+Enter adds a line.";
+    const hintText = "Enter sends; Shift+Enter adds a line. Supports Markdown.";
     // Nothing under the box repeats the hint.
     const form = input.closest("form");
     expect(Array.from(form?.querySelectorAll(".teamarness-help") ?? []).map((node) => node.textContent)).not.toContain(hintText);
