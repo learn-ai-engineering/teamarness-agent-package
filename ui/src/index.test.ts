@@ -526,6 +526,65 @@ describe("Agent Package UI views and chat", () => {
     await cleanup();
   });
 
+  it("puts the private-conversation sentence directly under the Agent title, with no endpoint line", async () => {
+    const { root, cleanup } = await mounted();
+    const header = root.querySelector("header.teamarness-page-header");
+    expect(header?.textContent).not.toContain("OpenAI-compatible");
+    const subtitle = header?.querySelector(".teamarness-page-subtitle");
+    expect(subtitle?.previousElementSibling?.matches("h1")).toBe(true);
+    expect(subtitle?.textContent).toBe(
+      "A private conversation with the configured model. Nothing here is posted to a Channel, and it is kept only until the Package restarts.",
+    );
+    // The sentence is said once, not repeated above the transcript.
+    expect(root.querySelector(".agent-chat")?.textContent).not.toContain("A private conversation");
+    await cleanup();
+  });
+
+  it("explains the send keys from an information control beside the Message label, not under the box", async () => {
+    const { root, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
+    const input = root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
+    if (!input) throw new Error("chat input missing");
+    const hintText = "Enter sends; Shift+Enter adds a line.";
+    // Nothing under the box repeats the hint.
+    const form = input.closest("form");
+    expect(Array.from(form?.querySelectorAll(".teamarness-help") ?? []).map((node) => node.textContent)).not.toContain(hintText);
+    let after: Element | null = input.nextElementSibling;
+    while (after) {
+      expect(after.textContent).not.toContain("Shift+Enter");
+      after = after.nextElementSibling;
+    }
+    // The information control sits beside the label, before the box.
+    const info = root.querySelector<HTMLButtonElement>("button.chat-hint-info");
+    if (!info) throw new Error("information control missing");
+    expect(info.getAttribute("aria-label")).toBe("About sending messages");
+    expect(info.closest("label")).toBeNull();
+    const label = input.labels?.[0];
+    expect(label?.parentElement?.contains(info)).toBe(true);
+    expect(info.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The hint stays the textarea's description, and the control's.
+    const tooltipId = info.getAttribute("aria-describedby");
+    expect(tooltipId).toBeTruthy();
+    expect(input.getAttribute("aria-describedby")).toBe(tooltipId);
+    const tooltip = root.getElementById(tooltipId!);
+    expect(tooltip?.getAttribute("role")).toBe("tooltip");
+    expect(tooltip?.textContent).toBe(hintText);
+    expect(tooltip?.hidden).toBe(true);
+    // Hover, focus and click show it; Escape dismisses it.
+    const wrapper = info.parentElement!;
+    wrapper.dispatchEvent(new MouseEvent("mouseenter"));
+    expect(tooltip?.hidden).toBe(false);
+    wrapper.dispatchEvent(new MouseEvent("mouseleave"));
+    expect(tooltip?.hidden).toBe(true);
+    info.dispatchEvent(new FocusEvent("focus"));
+    expect(tooltip?.hidden).toBe(false);
+    info.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    expect(tooltip?.hidden).toBe(true);
+    info.click();
+    expect(tooltip?.hidden).toBe(false);
+    info.dispatchEvent(new FocusEvent("blur"));
+    await cleanup();
+  });
+
   it("mounts the settings view as the configuration only, without chat", async () => {
     const { fake, root, cleanup } = await mounted(undefined, "settings");
     expect(root.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
@@ -570,7 +629,7 @@ describe("Agent Package UI views and chat", () => {
     const { fake, reply, publish, chat, cleanup } = await mounted({ state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } });
     const input = chat.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
     if (!input) throw new Error("chat input missing");
-    expect(input.closest("label")?.textContent).toContain("Message");
+    expect(input.labels?.[0]?.textContent).toBe("Message");
     expect(chat.querySelector('[data-role="chat-empty"]')?.textContent).toBe("No messages yet. Say hello.");
 
     // Shift+Enter is a newline, not a send.
@@ -1203,6 +1262,34 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     await second.cleanup();
     // The unmount flushes the change at once.
     await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: false } } }), WAIT);
+  });
+
+  it("collapses to a strip with its title at the top, no visible content, that expands from anywhere", async () => {
+    const backend = fakeBackend({ status: READY, packages: PACKAGES });
+    const view = await mountOn(backend);
+    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    const side = view.side();
+    if (!side) throw new Error("panel missing");
+    expect(side.dataset.collapsed).toBe("true");
+    const shown = (element: Element): boolean => getComputedStyle(element).display !== "none";
+    const body = side.querySelector<HTMLElement>(".teamarness-panel-side__body");
+    const strip = side.querySelector<HTMLButtonElement>(".teamarness-panel-strip");
+    if (!body || !strip) throw new Error("panel parts missing");
+    // The body and header are hidden, and the Agent's own styles do not show them again.
+    expect(body.hidden).toBe(true);
+    expect(shown(body)).toBe(false);
+    expect(shown(side.querySelector(".teamarness-panel-side__header")!)).toBe(false);
+    // The strip is the only thing shown, so its vertical title starts at the top.
+    expect(Array.from(side.children).filter(shown)).toEqual([strip]);
+    expect(shown(strip)).toBe(true);
+    expect(strip.querySelector(".teamarness-panel-strip__title")?.textContent).toBe("Agent");
+    // A click anywhere on the strip, here on its title, expands the panel.
+    strip.querySelector<HTMLElement>(".teamarness-panel-strip__title")?.click();
+    expect(side.dataset.collapsed).toBe("false");
+    expect(shown(body)).toBe(true);
+    expect(getComputedStyle(body).display).toBe("flex");
+    expect(shown(strip)).toBe(false);
+    await view.cleanup();
   });
 
   it("resizes by keyboard and remembers the width", async () => {

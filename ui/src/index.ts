@@ -519,13 +519,23 @@ const AGENT_CSS = `
   .agent-layout { flex: 1; min-height: 0; display: flex; }
   .agent-layout .teamarness-panels__main { display: flex; overflow: hidden; }
   .agent-main { flex: 1; min-width: 0; min-height: 0; display: flex; }
-  .agent-layout .teamarness-panel-side__body { display: flex; flex-direction: column; overflow: auto; }
+  /* :not([hidden]) keeps the kit's collapse: a display rule of equal specificity adopted later would
+     show the hidden body in the collapsed strip and push the strip's title to the bottom. */
+  .agent-layout .teamarness-panel-side__body:not([hidden]) { display: flex; flex-direction: column; overflow: auto; }
   .agent-side { display: flex; flex-direction: column; }
   .agent-side .agent-group { grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: 1rem .9rem; }
   .agent-side .agent-group:first-child { padding-top: .75rem; }
   .agent-side .agent-group-body { gap: .75rem; }
   .agent-side .agent-group-body > p { overflow-wrap: anywhere; }
   .agent-side .package-row { gap: .6rem; }
+  /* The Message label's information control, copied from the Conversations Agent attribution. */
+  .chat-label-row { display: flex; align-items: center; gap: .25rem; }
+  .chat-hint { position: relative; display: inline-flex; flex: none; }
+  .chat-hint-info { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: .2rem; border: 0; border-radius: 50%; background: transparent; color: var(--teamarness-color-text-muted); cursor: help; }
+  .chat-hint-info:hover, .chat-hint-info:focus-visible { color: var(--teamarness-color-text); }
+  .chat-hint-info svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+  .chat-hint-tooltip { position: absolute; z-index: 3; bottom: 100%; left: 0; width: max-content; max-width: 18rem; padding: .45rem .65rem; border: 1px solid var(--teamarness-color-border); border-radius: var(--teamarness-radius-control); background: var(--teamarness-color-panel); color: var(--teamarness-color-text); box-shadow: 0 .2rem .6rem #0002; font-size: .78rem; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+  .chat-hint-tooltip[hidden] { display: none; }
   .agent-chat { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 1rem; width: min(100%, 48rem); margin-inline: auto; padding: 1rem clamp(1rem, 4vw, 2.5rem) clamp(1rem, 3vw, 1.75rem); }
   .chat-log { list-style: none; margin: 0; padding: 0 .25rem 0 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 1.25rem; }
   .chat-log:empty { display: none; }
@@ -591,6 +601,69 @@ function field(labelText: string, control: HTMLElement, help?: string): HTMLLabe
     label.append(hint);
   }
   return label;
+}
+
+/** Gives each mount's hinted fields distinct ids. */
+let hintSequence = 0;
+
+/**
+ * A field whose hint is behind an information control beside its label rather than under the
+ * control. The hint stays the control's accessible description. The control sits outside the
+ * `<label>`, which would otherwise label the button. Hover, focus and click show the hint and Escape
+ * dismisses it, as in the Conversations Agent attribution this copies.
+ */
+function hintedField(labelText: string, control: HTMLInputElement | HTMLTextAreaElement, infoLabel: string, hintText: string): HTMLElement {
+  const id = `agent-hint-${++hintSequence}`;
+  const field = document.createElement("div");
+  field.className = "teamarness-field";
+  const labelRow = document.createElement("div");
+  labelRow.className = "chat-label-row";
+  const label = document.createElement("label");
+  label.htmlFor = `${id}-control`;
+  label.textContent = labelText;
+  control.id = `${id}-control`;
+  const wrapper = document.createElement("span");
+  wrapper.className = "chat-hint";
+  const info = document.createElement("button");
+  info.type = "button";
+  info.className = "chat-hint-info";
+  info.setAttribute("aria-label", infoLabel);
+  info.setAttribute("aria-describedby", `${id}-tooltip`);
+  const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  icon.setAttribute("viewBox", "0 0 24 24");
+  icon.setAttribute("aria-hidden", "true");
+  icon.setAttribute("focusable", "false");
+  const circle = document.createElementNS(icon.namespaceURI, "circle");
+  circle.setAttribute("cx", "12");
+  circle.setAttribute("cy", "12");
+  circle.setAttribute("r", "9");
+  const detail = document.createElementNS(icon.namespaceURI, "path");
+  detail.setAttribute("d", "M12 11v6m0-10h.01");
+  icon.append(circle, detail);
+  info.append(icon);
+  const tooltip = document.createElement("span");
+  tooltip.id = `${id}-tooltip`;
+  tooltip.className = "chat-hint-tooltip";
+  tooltip.setAttribute("role", "tooltip");
+  tooltip.textContent = hintText;
+  tooltip.hidden = true;
+  control.setAttribute("aria-describedby", tooltip.id);
+  let hovered = false;
+  let focused = false;
+  let dismissed = false;
+  const update = (): void => { tooltip.hidden = dismissed || !(hovered || focused); };
+  wrapper.addEventListener("mouseenter", () => { hovered = true; dismissed = false; update(); });
+  wrapper.addEventListener("mouseleave", () => { hovered = false; update(); });
+  info.addEventListener("focus", () => { focused = true; dismissed = false; update(); });
+  info.addEventListener("blur", () => { focused = false; update(); });
+  info.addEventListener("click", () => { dismissed = false; tooltip.hidden = false; });
+  info.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { dismissed = true; update(); event.stopPropagation(); }
+  });
+  wrapper.append(info, tooltip);
+  labelRow.append(label, wrapper);
+  field.append(labelRow, control);
+  return field;
 }
 
 /** A configuration section: heading and description beside its controls, ruled from the next. */
@@ -686,7 +759,7 @@ function pageHeader(context: PackageMountContext): HTMLElement {
   title.textContent = context.package.displayName;
   const subtitle = document.createElement("p");
   subtitle.className = "teamarness-page-subtitle";
-  subtitle.textContent = "Run one of your Workspace Agents against an OpenAI-compatible endpoint.";
+  subtitle.textContent = "A private conversation with the configured model. Nothing here is posted to a Channel, and it is kept only until the Package restarts.";
   header.append(title, subtitle);
   return header;
 }
@@ -1014,9 +1087,6 @@ function chatView(context: PackageMountContext): AgentView {
   const chatSection = document.createElement("section");
   chatSection.className = "agent-chat";
   chatSection.setAttribute("aria-label", "Chat with the Agent");
-  const chatIntro = document.createElement("p");
-  chatIntro.className = "teamarness-help";
-  chatIntro.textContent = "A private conversation with the configured model. Nothing here is posted to a Channel, and it is kept only until the Package restarts.";
   const chatEmpty = document.createElement("p");
   chatEmpty.className = "chat-empty";
   chatEmpty.dataset.role = "chat-empty";
@@ -1047,8 +1117,8 @@ function chatView(context: PackageMountContext): AgentView {
   sendButton.type = "submit";
   const clearChatButton = button("Clear conversation", "clear-chat", "secondary");
   chatRow.append(sendButton, clearChatButton);
-  chatForm.append(field("Message", chatInput, "Enter sends; Shift+Enter adds a line."), chatRow);
-  chatSection.append(chatIntro, chatEmpty, chatLog, chatMessage, chatFailedActivity, chatForm);
+  chatForm.append(hintedField("Message", chatInput, "About sending messages", "Enter sends; Shift+Enter adds a line."), chatRow);
+  chatSection.append(chatEmpty, chatLog, chatMessage, chatFailedActivity, chatForm);
 
   // The right panel: status and quick settings.
   const status = statusGroup();
