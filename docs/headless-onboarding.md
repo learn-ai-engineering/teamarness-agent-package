@@ -1,18 +1,18 @@
-# Run the Agent on a headless Teamarness Host
+# Run the Agent on a headless Cloudless Host
 
-This guide installs and configures the Agent Package (`dev.teamarness.agent`) on a headless Teamarness Installation. Once it is set up, the Agent replies to Conversations Messages and Documents Comments that mention it, as a bound Workspace Agent. Every step uses the Host's generic operator commands and this Package's own declared requests. Nothing writes Package or Core files directly.
+This guide installs and configures the Agent Package (`team.cloudless.agent`) on a headless Cloudless Installation. Once it is set up, the Agent replies to Conversations Messages and Documents Comments that mention it, as a bound Workspace Agent. Every step uses the Host's generic operator commands and this Package's own declared requests. Nothing writes Package or Core files directly.
 
 > **Verified on** Ubuntu 26.04 x86_64 with Host 72cb5f2, on 2026-11-21. Other glibc-based x86_64 Linux distributions are expected to work but have not been tested. The Agent request names and JSON bodies come from this Package's contract (`ui-contract.json`) and are stable. The Host's headless commands are not final; if one differs, the Host's documentation wins.
 
 ## Prerequisite: a running headless Host
 
-You need a headless Teamarness Host that is installed, running, named and joined to a Workspace. Complete the Host's guide, "Install headless Teamarness on Linux" (`docs/headless/install-linux.md` in the Teamarness repository), first: run its setup with a Workspace Invitation, or join later with its "Join another Workspace" section.
+You need a headless Cloudless Host that is installed, running, named and joined to a Workspace. Complete the Host's guide, "Install headless Cloudless on Linux" (`docs/headless/install-linux.md` in the Cloudless repository), first: run its setup with a Workspace Invitation, or join later with its "Join another Workspace" section.
 
 You also need:
 
 - Bash and Python 3.11 or later on the target machine;
 - an OpenAI-compatible model endpoint, a model ID and an API key, such as an OpenRouter key; and
-- the Teamarness desktop app on another machine, to create Workspace Invitations and to test the Agent.
+- the Cloudless desktop app on another machine, to create Workspace Invitations and to test the Agent.
 
 Run every command below as the account that runs the Host, with `umask 077`.
 
@@ -22,7 +22,7 @@ The short version: get the Package, copy it into place, then run `agent-setup` o
 
 You need two things on the target machine, side by side in one directory:
 
-- the Package Directory `dev.teamarness.agent/`; and
+- the Package Directory `team.cloudless.agent/`; and
 - the setup script `agent-setup`.
 
 For example:
@@ -30,7 +30,7 @@ For example:
 ```text
 ~/release-staging/agent/
 ├── agent-setup
-└── dev.teamarness.agent/
+└── team.cloudless.agent/
 ```
 
 > **Note:** Release archives do not exist yet. Until they do, someone builds both on a Linux x86_64 build machine (see [Build the Package](#build-the-package)) and copies them to the target machine. When archives exist, this step becomes "download and unpack".
@@ -43,11 +43,11 @@ The Package Directory is the permanent location that the Host trusts. Copy the c
 
 ```sh
 umask 077
-mkdir -p ~/.local/lib/teamarness-packages
-chmod go-w ~/.local/lib/teamarness-packages
-rsync -a --delete /path/to/dist/dev.teamarness.agent/ \
-  ~/.local/lib/teamarness-packages/dev.teamarness.agent/
-rsync -a /path/to/dist/agent-setup ~/.local/lib/teamarness-packages/agent-setup
+mkdir -p ~/.local/lib/cloudless-packages
+chmod go-w ~/.local/lib/cloudless-packages
+rsync -a --delete /path/to/dist/team.cloudless.agent/ \
+  ~/.local/lib/cloudless-packages/team.cloudless.agent/
+rsync -a /path/to/dist/agent-setup ~/.local/lib/cloudless-packages/agent-setup
 ```
 
 Every directory above the Package Directory must not be group- or other-writable. The Host's setup already removes that access from the directories you own above its install location, including `~/.local/lib`.
@@ -55,7 +55,7 @@ Every directory above the Package Directory must not be group- or other-writable
 To record what you installed, save the digests:
 
 ```sh
-(cd ~/.local/lib/teamarness-packages/dev.teamarness.agent && find . -type f -exec sha256sum {} + | sort -k2)
+(cd ~/.local/lib/cloudless-packages/team.cloudless.agent && find . -type f -exec sha256sum {} + | sort -k2)
 ```
 
 ## 3. Set up a Workspace with `agent-setup`
@@ -65,7 +65,7 @@ Configuration is per Workspace, by design. Each Workspace has its own Agent, set
 1. Write the answers template. Setup refuses to overwrite an existing file:
 
    ```sh
-   S=~/.local/lib/teamarness-packages/agent-setup
+   S=~/.local/lib/cloudless-packages/agent-setup
    "$S" --print-template ~/agent-setup.toml
    ```
 
@@ -101,15 +101,15 @@ Configuration is per Workspace, by design. Each Workspace has its own Agent, set
 
    ```text
    unchanged: host ready, Workspace headless (aad43be122caa818738f763c373ba820) joined
-   changed: package installed from /home/you/.local/lib/teamarness-packages/dev.teamarness.agent (version 1.0.1)
+   changed: package installed from /home/you/.local/lib/cloudless-packages/team.cloudless.agent (version 1.0.1)
    changed: agent Factory created
    changed: settings (endpointBaseUrl, model, systemPrompt)
    changed: api key (key file /home/you/agent-api-key deleted)
    changed: binding to Factory
-   changed: package dev.teamarness.backlog enabled at major 1
-   changed: package dev.teamarness.conversations enabled at major 1
-   changed: package dev.teamarness.documents enabled at major 1
-   changed: package dev.teamarness.exhibits enabled at major 1
+   changed: package team.cloudless.backlog enabled at major 1
+   changed: package team.cloudless.conversations enabled at major 1
+   changed: package team.cloudless.documents enabled at major 1
+   changed: package team.cloudless.exhibits enabled at major 1
    ready: agent Factory in Workspace aad43be122caa818738f763c373ba820
    summary: 9 changed, 1 unchanged
    ```
@@ -134,15 +134,15 @@ Setup uses these rules:
 Load the operator helpers, and set `W` to the Workspace ID that setup printed on its `ready:` line:
 
 ```sh
-source ~/.config/teamarness-headless/helpers.sh
+source ~/.config/cloudless-headless/helpers.sh
 W=REPLACE_WITH_WORKSPACE_ID
 ```
 
 | Check | Command | Expect |
 |---|---|---|
-| Agent status | `echo '{}' \| tm_req "$W" dev.teamarness.agent agent.status.get` | `"state":"ready"` and your Agent's `name` |
-| Model settings and key | `echo '{}' \| tm_req "$W" dev.teamarness.agent agent.settings.get` | your settings and `"hasKey":true` |
-| Enabled Packages | `echo '{}' \| tm_req "$W" dev.teamarness.agent agent.packages.get` | `"enabled":true` for each Package you listed |
+| Agent status | `echo '{}' \| tm_req "$W" team.cloudless.agent agent.status.get` | `"state":"ready"` and your Agent's `name` |
+| Model settings and key | `echo '{}' \| tm_req "$W" team.cloudless.agent agent.settings.get` | your settings and `"hasKey":true` |
+| Enabled Packages | `echo '{}' \| tm_req "$W" team.cloudless.agent agent.packages.get` | `"enabled":true` for each Package you listed |
 | Workspaces | `tm workspace list` | the Workspace, by name and ID |
 | Replies | In the desktop app, in the same Workspace, mention the Agent in a Conversation, for example "@Factory, are you there?" | exactly one reply, authored by the Agent |
 
@@ -159,7 +159,7 @@ Mentions that arrive while the Host is offline are answered when it comes back.
 These are the steps that `agent-setup` performs, one request at a time. Use them to inspect state or when you can't run setup. They use the `tm` and `tm_req` operator helpers that the Host's setup writes. Load them in each shell first:
 
 ```sh
-source ~/.config/teamarness-headless/helpers.sh
+source ~/.config/cloudless-headless/helpers.sh
 ```
 
 The helpers are:
@@ -172,7 +172,7 @@ The helpers are:
 Inspection reads the Package Directory and does not run the Backend:
 
 ```sh
-PKG_DIR="$HOME/.local/lib/teamarness-packages/dev.teamarness.agent"
+PKG_DIR="$HOME/.local/lib/cloudless-packages/team.cloudless.agent"
 tm packages inspect --directory "$PKG_DIR"
 ```
 
@@ -180,7 +180,7 @@ The Backend runs as native code with your account's filesystem, network and proc
 
 ```sh
 printf '%s\n' '{"acceptedRisks":["filesystem","network","process"]}' |
-  tm packages install --directory "$PKG_DIR" --package dev.teamarness.agent --input -
+  tm packages install --directory "$PKG_DIR" --package team.cloudless.agent --input -
 ```
 
 The result is `"kind":"personal_installed"`. A Personal Package installs once per machine and runs in every Workspace that the Installation joins.
@@ -196,7 +196,7 @@ Set `W` to the Workspace ID:
 ```sh
 tm workspace list
 W=REPLACE_WITH_WORKSPACE_ID
-echo '{}' | tm_req "$W" dev.teamarness.agent agent.status.get
+echo '{}' | tm_req "$W" team.cloudless.agent agent.status.get
 ```
 
 Always select Workspaces by ID. The status call proves that the Package has an Instance in this Workspace. Expect `"state":"no_agent"` or `"unconfigured"`.
@@ -213,7 +213,7 @@ Set `AGENT` to the returned `id`, a 64-character hex Principal ID. This Installa
 
 ```sh
 printf '%s\n' '{"settings":{"endpointBaseUrl":"https://openrouter.ai/api/v1","model":"z-ai/glm-5.3-flash","systemPrompt":"You are a member of the team.","contextMessages":20}}' |
-  tm_req "$W" dev.teamarness.agent agent.settings.set
+  tm_req "$W" team.cloudless.agent agent.settings.set
 ```
 
 All four fields are required:
@@ -234,7 +234,7 @@ Never put the key in a command argument, shell history, a message or a log. Read
 ```sh
 IFS= read -rs KEY
 printf '%s' "$KEY" | python3 -I -c 'import json,sys; print(json.dumps({"apiKey": sys.stdin.read()}))' |
-  tm_req "$W" dev.teamarness.agent agent.key.set
+  tm_req "$W" team.cloudless.agent agent.key.set
 unset KEY
 ```
 
@@ -245,8 +245,8 @@ The response is `{"hasKey":true}`. The Agent stores the key in an owner-only (`0
 Bind first. Until the Agent is bound, `agent.packages.get` and `agent.packages.set` fail with `agent.binding_required` and change nothing.
 
 ```sh
-echo '{}' | tm_req "$W" dev.teamarness.agent agent.binding.candidates
-printf '{"principalId":"%s"}\n' "$AGENT" | tm_req "$W" dev.teamarness.agent agent.binding.set
+echo '{}' | tm_req "$W" team.cloudless.agent agent.binding.candidates
+printf '{"principalId":"%s"}\n' "$AGENT" | tm_req "$W" team.cloudless.agent agent.binding.set
 ```
 
 The candidates list shows the Agents this Installation stewards. The `agent.binding.set` response names the bound Agent. Binding changes are refused while earlier commands are unsettled. If that happens, wait, inspect, then try again (see [Errors and uncertain outcomes](#errors-and-uncertain-outcomes)).
@@ -254,10 +254,10 @@ The candidates list shows the Agents this Installation stewards. The `agent.bind
 List what the Host offers, then enable each contract with the `major` it offers. Do not guess the major:
 
 ```sh
-echo '{}' | tm_req "$W" dev.teamarness.agent agent.packages.get
+echo '{}' | tm_req "$W" team.cloudless.agent agent.packages.get
 for c in conversations documents; do
-  printf '{"contract":"dev.teamarness.%s","enabled":true,"major":1}\n' "$c" |
-    tm_req "$W" dev.teamarness.agent agent.packages.set
+  printf '{"contract":"team.cloudless.%s","enabled":true,"major":1}\n' "$c" |
+    tm_req "$W" team.cloudless.agent agent.packages.set
 done
 ```
 
@@ -276,10 +276,10 @@ Run the checks in [Check the Agent](#check-the-agent).
 Get the new version (step 1), then copy it over the same Package Directory and reload:
 
 ```sh
-rsync -a --delete /path/to/dist/dev.teamarness.agent/ \
-  ~/.local/lib/teamarness-packages/dev.teamarness.agent/
-rsync -a /path/to/dist/agent-setup ~/.local/lib/teamarness-packages/agent-setup
-tm packages reload --package dev.teamarness.agent
+rsync -a --delete /path/to/dist/team.cloudless.agent/ \
+  ~/.local/lib/cloudless-packages/team.cloudless.agent/
+rsync -a /path/to/dist/agent-setup ~/.local/lib/cloudless-packages/agent-setup
+tm packages reload --package team.cloudless.agent
 ```
 
 The reload restarts the Backend in every Workspace. It keeps each Workspace's settings, API key, binding, enabled Packages and reply progress, and Messages that were already answered are not answered again. Afterwards, rerun `agent-setup` with each Workspace's answers file. It should report every item `unchanged` and end `ready`. Setup and `tm_req` both re-read the contract digest, so a reload never leaves you with a stale one.
@@ -302,10 +302,10 @@ Keep the client's stdout and stderr draining. Don't merge them into one pipe wit
 
 ## Change or remove the configuration
 
-- **Rotate the key:** write a new key file and rerun `agent-setup`, or repeat step 7. Clear it with `echo '{}' | tm_req "$W" dev.teamarness.agent agent.key.clear`.
-- **Turn a Package off:** remove it from `[packages]` and rerun `agent-setup`. Disabling cancels the Agent's work in that Package. Without setup, send `printf '%s\n' '{"contract":"dev.teamarness.exhibits","enabled":false}' | tm_req "$W" dev.teamarness.agent agent.packages.set`.
-- **Unbind:** `echo '{}' | tm_req "$W" dev.teamarness.agent agent.binding.clear`. This stops replies and cancels in-flight work.
-- **Remove the Package:** `tm packages remove --package dev.teamarness.agent`. This removes it from every Workspace. Its data, including settings, key and reply progress, is kept for a later reinstall.
+- **Rotate the key:** write a new key file and rerun `agent-setup`, or repeat step 7. Clear it with `echo '{}' | tm_req "$W" team.cloudless.agent agent.key.clear`.
+- **Turn a Package off:** remove it from `[packages]` and rerun `agent-setup`. Disabling cancels the Agent's work in that Package. Without setup, send `printf '%s\n' '{"contract":"team.cloudless.exhibits","enabled":false}' | tm_req "$W" team.cloudless.agent agent.packages.set`.
+- **Unbind:** `echo '{}' | tm_req "$W" team.cloudless.agent agent.binding.clear`. This stops replies and cancels in-flight work.
+- **Remove the Package:** `tm packages remove --package team.cloudless.agent`. This removes it from every Workspace. Its data, including settings, key and reply progress, is kept for a later reinstall.
 
 ## Build the Package
 
@@ -321,7 +321,7 @@ npm run build
 
 To run the full gates first, run `npm run validate`, `npm run typecheck`, `npm run lint` and `npm test` before you build.
 
-`npm run build` builds only the machine's own target (`x86_64-unknown-linux-gnu` here), validates the result and smoke-launches the Backend. It produces both parts of the distribution in `dist/`: the Package Directory `dev.teamarness.agent/`, and beside it `agent-setup`. Nothing in the Package Directory points back into the source tree.
+`npm run build` builds only the machine's own target (`x86_64-unknown-linux-gnu` here), validates the result and smoke-launches the Backend. It produces both parts of the distribution in `dist/`: the Package Directory `team.cloudless.agent/`, and beside it `agent-setup`. Nothing in the Package Directory points back into the source tree.
 
 - The Backend links against the build machine's glibc. Build on a machine whose glibc is no newer than the target's.
 - If several heavy builds share the build machine, run each one under the same lock, for example `flock ~/src/.heavy-build.lock npm run build`.
@@ -330,7 +330,7 @@ Copy both parts to the target machine, for example:
 
 ```sh
 ssh target 'umask 077; mkdir -p release-staging/agent'
-rsync -a --delete dist/dev.teamarness.agent dist/agent-setup target:release-staging/agent/
+rsync -a --delete dist/team.cloudless.agent dist/agent-setup target:release-staging/agent/
 ```
 
 ## Limits
@@ -340,4 +340,4 @@ rsync -a --delete dist/dev.teamarness.agent dist/agent-setup target:release-stag
 - Replies, model calls and Port tools run in the background with no UI mounted. The Agent's turn budgets and post-once rules are the same as on the desktop.
 - After an outage, the Agent answers every mention it missed. Whether a long outage should produce a burst of late replies is an open follow-up.
 - Access is per Package: an enabled Package gives the Agent every tool it offers. Choosing individual tools within a Package is possible future work.
-- One Installation can run one Package with the identity `dev.teamarness.agent`. A second Agent Package needs a distinct Package Identity. This is an open follow-up.
+- One Installation can run one Package with the identity `team.cloudless.agent`. A second Agent Package needs a distinct Package Identity. This is an open follow-up.

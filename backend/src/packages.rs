@@ -6,8 +6,8 @@
 use std::fs;
 use std::path::Path;
 
+use cloudless_package_sdk::storage::{JsonDocumentStore, StorageError};
 use serde::{Deserialize, Serialize};
-use teamarness_package_sdk::storage::{JsonDocumentStore, StorageError};
 
 const PACKAGES_FILE: &str = "packages.json";
 const PACKAGES_SCHEMA_VERSION: u32 = 1;
@@ -89,16 +89,16 @@ mod tests {
         )
         .unwrap();
         let mut store = PackagesStore::open(directory.path()).unwrap();
-        store.set("dev.teamarness.exhibits", true).unwrap();
-        store.set("dev.teamarness.exhibits", true).unwrap();
+        store.set("team.cloudless.exhibits", true).unwrap();
+        store.set("team.cloudless.exhibits", true).unwrap();
         drop(store);
 
         let mut store = PackagesStore::open(directory.path()).unwrap();
         assert_eq!(
             store.enabled(),
-            ["com.example.gone", "dev.teamarness.exhibits"]
+            ["com.example.gone", "team.cloudless.exhibits"]
         );
-        store.set("dev.teamarness.exhibits", false).unwrap();
+        store.set("team.cloudless.exhibits", false).unwrap();
         drop(store);
         let store = PackagesStore::open(directory.path()).unwrap();
         assert_eq!(store.enabled(), ["com.example.gone"]);

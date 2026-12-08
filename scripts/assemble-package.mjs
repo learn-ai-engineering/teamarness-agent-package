@@ -23,20 +23,20 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)));
  */
 export async function assemblePackage({ projectRoot = root, env = process.env, target, native } = {}) {
   const selected = selectTarget({ requested: target, native: native ?? nativeTarget({ env, cwd: projectRoot }) });
-  const manifestFile = join(projectRoot, "teamarness.package.json");
+  const manifestFile = join(projectRoot, "cloudless.package.json");
   const manifest = JSON.parse(await readFile(manifestFile, "utf8"));
   const declared = manifest.backends.filter((artifact) => artifact.target === selected);
   if (declared.length === 0) {
-    throw new TargetError("target.not_declared", `teamarness.package.json declares no Backend for ${selected}`);
+    throw new TargetError("target.not_declared", `cloudless.package.json declares no Backend for ${selected}`);
   }
   if (declared.length > 1) {
     throw new TargetError(
       "target.declared_twice",
-      `teamarness.package.json declares ${declared.length} Backends for ${selected}; it must declare exactly one`,
+      `cloudless.package.json declares ${declared.length} Backends for ${selected}; it must declare exactly one`,
     );
   }
   manifest.backends = declared;
-  const backendSource = join(cargoTargetDirectory(projectRoot, env), selected, "release/teamarness-agent-package");
+  const backendSource = join(cargoTargetDirectory(projectRoot, env), selected, "release/cloudless-agent-package");
   const uiSource = join(projectRoot, "ui/dist/index.js");
   const contractSource = join(projectRoot, "ui-contract.json");
   const destination = join(projectRoot, "dist", manifest.identity);
@@ -58,7 +58,7 @@ export async function assemblePackage({ projectRoot = root, env = process.env, t
   await chmod(join(destination, backendPath), 0o700);
   await writeFile(join(destination, manifest.ui.entrypoint.path), ui, { mode: 0o600 });
   await writeFile(join(destination, manifest.ui.contract.path), contract, { mode: 0o600 });
-  await writeFile(join(destination, "teamarness.package.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+  await writeFile(join(destination, "cloudless.package.json"), `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
   const setupDestination = join(projectRoot, "dist", "agent-setup");
   await rm(setupDestination, { force: true });
   await writeFile(setupDestination, setup, { mode: 0o755 });

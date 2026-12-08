@@ -7,8 +7,8 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
+use cloudless_package_sdk::storage::{JsonDocumentStore, StorageError};
 use serde::{Deserialize, Serialize};
-use teamarness_package_sdk::storage::{JsonDocumentStore, StorageError};
 
 const FILE: &str = "progress.json";
 const SCHEMA_VERSION: u32 = 1;
@@ -149,7 +149,7 @@ mod tests {
     fn an_explicit_rebaseline_may_change_epoch_or_move_back() {
         let directory = tempfile::tempdir().unwrap();
         let mut progress = Progress::open(directory.path()).unwrap();
-        let key = "dev.teamarness.documents#comments";
+        let key = "team.cloudless.documents#comments";
         progress
             .advance(key, Cursor::new("a".repeat(32), 9).unwrap())
             .unwrap();

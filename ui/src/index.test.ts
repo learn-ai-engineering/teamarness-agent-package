@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 
-import type { PackageValue } from "@teamarness/package-ui-sdk";
+import type { PackageValue } from "@cloudless/package-ui-sdk";
 import {
   createFakePackageClient,
   createPackageRequestError,
   createTestMountContext,
-} from "@teamarness/package-ui-sdk/testing";
+} from "@cloudless/package-ui-sdk/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import contract from "../../ui-contract.json";
@@ -451,13 +451,13 @@ describe("Agent Package UI mount", () => {
       expect(picker?.closest("label")?.textContent).toContain("Workspace Agent");
       const css = sheets.get(root.adoptedStyleSheets.at(-1)!) ?? "";
       // Sections are ruled groups, not boxed panels.
-      expect(form?.querySelectorAll(".teamarness-section")).toHaveLength(0);
+      expect(form?.querySelectorAll(".cloudless-section")).toHaveLength(0);
       expect(Array.from(form?.querySelectorAll(".agent-group-title") ?? []).map((heading) => heading.textContent)).toEqual(
         ["Status", "Agent", "Model endpoint", "API key", "Packages"],
       );
       expect(css).toMatch(/\.agent-group\s*\{[^}]*display:\s*grid[^}]*border-top:/s);
       expect(css).toMatch(/\.agent-picker-control\s*\{[^}]*appearance:\s*none/s);
-      expect(css).toContain("var(--teamarness-color-text)");
+      expect(css).toContain("var(--cloudless-color-text)");
       expect(css).not.toContain("display: contents");
       // Only the transcript scrolls; the chat page is pinned to the pane height.
       expect(css).toMatch(/\.agent-page\s*\{[^}]*width:\s*max\(75%[^}]*margin-inline:\s*auto/s);
@@ -539,9 +539,9 @@ describe("Agent Package UI views and chat", () => {
     const { root, cleanup } = await mounted();
     expect(root.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
     expect(root.querySelector("article.agent-page")?.getAttribute("data-view")).toBe("main");
-    expect(root.querySelector("header.teamarness-page-header h1")?.textContent).toBe("Test Package");
-    expect(root.querySelector('.teamarness-panels__main section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
-    const side = root.querySelector('.teamarness-panel-side[data-side="right"][data-panel-id="agent"]');
+    expect(root.querySelector("header.cloudless-page-header h1")?.textContent).toBe("Test Package");
+    expect(root.querySelector('.cloudless-panels__main section.agent-chat textarea[name="chatMessage"]')).not.toBeNull();
+    const side = root.querySelector('.cloudless-panel-side[data-side="right"][data-panel-id="agent"]');
     expect(side?.querySelector('[data-role="status"]')).not.toBeNull();
     expect(side?.querySelector('[data-role="packages"]')).not.toBeNull();
     expect(side?.querySelector('[data-role="model-summary"]')).not.toBeNull();
@@ -568,11 +568,11 @@ describe("Agent Package UI views and chat", () => {
 
     it("uses the Package page header of the other Packages: only the title, with a separator below it", async () => {
       const { root, cleanup } = await mounted();
-      const header = root.querySelector<HTMLElement>("article.agent-page > header.teamarness-page-header");
+      const header = root.querySelector<HTMLElement>("article.agent-page > header.cloudless-page-header");
       if (!header) throw new Error("header missing");
       // Only the kit title: no subtitle, no status (the Agent has none) and no endpoint line.
-      expect(Array.from(header.children).map((child) => `${child.tagName}.${child.className}`)).toEqual(["H1.teamarness-page-title"]);
-      expect(header.querySelector(".teamarness-page-subtitle")).toBeNull();
+      expect(Array.from(header.children).map((child) => `${child.tagName}.${child.className}`)).toEqual(["H1.cloudless-page-title"]);
+      expect(header.querySelector(".cloudless-page-subtitle")).toBeNull();
       expect(root.textContent).not.toContain("A private conversation");
       expect(root.textContent).not.toContain("Nothing here is posted to a Channel");
       // The Conversations header: a flex row, its padding and title size, and a border below it.
@@ -583,7 +583,7 @@ describe("Agent Package UI views and chat", () => {
       expect(style.paddingLeft).toBe("22.4px");
       // The separator uses a theme token, which the test DOM does not resolve, so read the rule itself.
       const css = agentCss();
-      expect(css).toMatch(/\.agent-page\[data-view="main"\] > \.teamarness-page-header \{[^}]*border-bottom: 1px solid var\(--teamarness-color-border\)/);
+      expect(css).toMatch(/\.agent-page\[data-view="main"\] > \.cloudless-page-header \{[^}]*border-bottom: 1px solid var\(--cloudless-color-border\)/);
       const title = getComputedStyle(header.querySelector("h1")!);
       expect(title.fontSize).toBe("22.4px");
       expect(title.marginTop).toBe("0px");
@@ -592,7 +592,7 @@ describe("Agent Package UI views and chat", () => {
 
     it("centres the chat body at about 72% of the main view, relaxing to a minimum width in narrow frames", async () => {
       const { root, cleanup } = await mounted();
-      const chat = root.querySelector<HTMLElement>(".agent-main.teamarness-panels__main > section.agent-chat");
+      const chat = root.querySelector<HTMLElement>(".agent-main.cloudless-panels__main > section.agent-chat");
       if (!chat) throw new Error("chat body missing");
       // The transcript and the composer are both inside the width-constrained body.
       expect(chat.querySelector('[data-role="chat-log"]')).not.toBeNull();
@@ -615,7 +615,7 @@ describe("Agent Package UI views and chat", () => {
     const hintText = "Enter sends; Shift+Enter adds a line. Supports Markdown.";
     // Nothing under the box repeats the hint.
     const form = input.closest("form");
-    expect(Array.from(form?.querySelectorAll(".teamarness-help") ?? []).map((node) => node.textContent)).not.toContain(hintText);
+    expect(Array.from(form?.querySelectorAll(".cloudless-help") ?? []).map((node) => node.textContent)).not.toContain(hintText);
     let after: Element | null = input.nextElementSibling;
     while (after) {
       expect(after.textContent).not.toContain("Shift+Enter");
@@ -659,7 +659,7 @@ describe("Agent Package UI views and chat", () => {
     expect(root.querySelector('[role="tab"], [role="tablist"]')).toBeNull();
     expect(root.querySelector("article.agent-page")?.getAttribute("data-view")).toBe("settings");
     // The Package page names the Package above its tabs; the view starts with its first section.
-    expect(root.querySelector(".teamarness-page-header, h1")).toBeNull();
+    expect(root.querySelector(".cloudless-page-header, h1")).toBeNull();
     expect(root.querySelector("form.agent-settings > .agent-group:first-child h2")?.textContent).toBe("Status");
     expect(root.querySelector("form.agent-settings")).not.toBeNull();
     expect(root.querySelector('select[name="agent"]')).not.toBeNull();
@@ -670,7 +670,7 @@ describe("Agent Package UI views and chat", () => {
     expect(operations).not.toContain("agent.chat.get");
     expect(operations).not.toContain("agent.chat.changes");
     expect(operations).not.toContain("agent.view.get");
-    expect(root.querySelector(".teamarness-panels")).toBeNull();
+    expect(root.querySelector(".cloudless-panels")).toBeNull();
     await cleanup();
   });
 
@@ -811,7 +811,7 @@ describe("Agent Package UI chat activity", () => {
     // Plain text after the answer, read by screen readers in order.
     expect(line?.getAttribute("aria-hidden")).toBeNull();
     expect(line?.previousElementSibling?.classList.contains("chat-content")).toBe(true);
-    expect(line?.classList.contains("teamarness-section")).toBe(false);
+    expect(line?.classList.contains("cloudless-section")).toBe(false);
     await cleanup();
   });
 
@@ -870,7 +870,7 @@ describe("Agent Package UI chat activity", () => {
 
 describe("Agent Package UI packages", () => {
   const EXHIBITS: PackageView = {
-    contract: "dev.teamarness.exhibits",
+    contract: "team.cloudless.exhibits",
     major: 3,
     enabledMajor: null,
     name: "Exhibits",
@@ -912,7 +912,7 @@ describe("Agent Package UI packages", () => {
     const { fake, section, cleanup } = await mountedWith([EXHIBITS, NOTES]);
     expect(fake.calls.some((call) => call.operation === "agent.packages.get")).toBe(true);
     // Rows are ruled list items, not boxed panels.
-    expect(section.querySelectorAll(".teamarness-section")).toHaveLength(0);
+    expect(section.querySelectorAll(".cloudless-section")).toHaveLength(0);
     const rows = Array.from(section.querySelectorAll<HTMLElement>('[data-role="package"]'));
     expect(rows.map((row) => [
       row.querySelector(".package-name")?.textContent,
@@ -941,7 +941,7 @@ describe("Agent Package UI packages", () => {
     toggle.dispatchEvent(new Event("change", { bubbles: true }));
     await flush();
     const sets = fake.calls.filter((call) => call.operation === "agent.packages.set");
-    expect(sets.map((call) => call.payload)).toEqual([{ contract: "dev.teamarness.exhibits", enabled: true, major: 3 }]);
+    expect(sets.map((call) => call.payload)).toEqual([{ contract: "team.cloudless.exhibits", enabled: true, major: 3 }]);
     expect(section.querySelector('[data-role="packages-message"]')?.textContent).toBe("");
     expect(exhibits()?.checked).toBe(true);
     expect(exhibits()?.disabled).toBe(false);
@@ -1318,7 +1318,7 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
   const READY: Status = { state: "ready", agent: { principalId: AGENT_ID, name: "Scout" } };
   const WAIT = { timeout: 2000, interval: 10 };
   const PACKAGES: PackageView[] = [
-    { contract: "dev.teamarness.documents#agent", name: "Documents", description: "Read and revise Documents.", available: true, enabled: false, major: 1, enabledMajor: null },
+    { contract: "team.cloudless.documents#agent", name: "Documents", description: "Read and revise Documents.", available: true, enabled: false, major: 1, enabledMajor: null },
   ];
 
   async function mountOn(
@@ -1329,7 +1329,7 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     const unmount = await mount(createTestMountContext({ root, client: backend.client, ...extra }));
-    const side = () => root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    const side = () => root.querySelector<HTMLElement>('.cloudless-panel-side[data-panel-id="agent"]');
     const input = () => root.querySelector<HTMLTextAreaElement>('textarea[name="chatMessage"]');
     const cleanup = async () => {
       await unmount();
@@ -1345,8 +1345,8 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     const backend = fakeBackend({ status: READY, view: { layout: { agent: { width: 360, collapsed: true } } } });
     const view = await mountOn(backend);
     await vi.waitFor(() => expect(view.side()?.dataset.collapsed).toBe("true"), WAIT);
-    expect(view.side()?.style.getPropertyValue("--teamarness-panel-width")).toBe("360px");
-    expect(view.root.querySelector(".teamarness-panel-strip")?.hasAttribute("hidden")).toBe(false);
+    expect(view.side()?.style.getPropertyValue("--cloudless-panel-width")).toBe("360px");
+    expect(view.root.querySelector(".cloudless-panel-strip")?.hasAttribute("hidden")).toBe(false);
     expect(viewSets(backend)).toEqual([]);
     await view.cleanup();
   });
@@ -1355,14 +1355,14 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     const backend = fakeBackend({ status: READY });
     const first = await mountOn(backend);
     expect(first.side()?.dataset.collapsed).toBe("false");
-    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    first.root.querySelector<HTMLButtonElement>(".cloudless-panel-chevron")?.click();
     expect(first.side()?.dataset.collapsed).toBe("true");
     await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
     await first.cleanup();
 
     const second = await mountOn(backend);
     await vi.waitFor(() => expect(second.side()?.dataset.collapsed).toBe("true"), WAIT);
-    second.root.querySelector<HTMLButtonElement>(".teamarness-panel-strip")?.click();
+    second.root.querySelector<HTMLButtonElement>(".cloudless-panel-strip")?.click();
     expect(second.side()?.dataset.collapsed).toBe("false");
     await second.cleanup();
     // The unmount flushes the change at once.
@@ -1372,24 +1372,24 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
   it("collapses to a strip with its title at the top, no visible content, that expands from anywhere", async () => {
     const backend = fakeBackend({ status: READY, packages: PACKAGES });
     const view = await mountOn(backend);
-    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    view.root.querySelector<HTMLButtonElement>(".cloudless-panel-chevron")?.click();
     const side = view.side();
     if (!side) throw new Error("panel missing");
     expect(side.dataset.collapsed).toBe("true");
     const shown = (element: Element): boolean => getComputedStyle(element).display !== "none";
-    const body = side.querySelector<HTMLElement>(".teamarness-panel-side__body");
-    const strip = side.querySelector<HTMLButtonElement>(".teamarness-panel-strip");
+    const body = side.querySelector<HTMLElement>(".cloudless-panel-side__body");
+    const strip = side.querySelector<HTMLButtonElement>(".cloudless-panel-strip");
     if (!body || !strip) throw new Error("panel parts missing");
     // The body and header are hidden, and the Agent's own styles do not show them again.
     expect(body.hidden).toBe(true);
     expect(shown(body)).toBe(false);
-    expect(shown(side.querySelector(".teamarness-panel-side__header")!)).toBe(false);
+    expect(shown(side.querySelector(".cloudless-panel-side__header")!)).toBe(false);
     // The strip is the only thing shown, so its vertical title starts at the top.
     expect(Array.from(side.children).filter(shown)).toEqual([strip]);
     expect(shown(strip)).toBe(true);
-    expect(strip.querySelector(".teamarness-panel-strip__title")?.textContent).toBe("Agent");
+    expect(strip.querySelector(".cloudless-panel-strip__title")?.textContent).toBe("Agent");
     // A click anywhere on the strip, here on its title, expands the panel.
-    strip.querySelector<HTMLElement>(".teamarness-panel-strip__title")?.click();
+    strip.querySelector<HTMLElement>(".cloudless-panel-strip__title")?.click();
     expect(side.dataset.collapsed).toBe("false");
     expect(shown(body)).toBe(true);
     expect(getComputedStyle(body).display).toBe("flex");
@@ -1400,7 +1400,7 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
   it("resizes by keyboard and remembers the width", async () => {
     const backend = fakeBackend({ status: READY });
     const view = await mountOn(backend);
-    const handle = view.root.querySelector<HTMLElement>('.teamarness-panel-handle[data-panel-id="agent"]');
+    const handle = view.root.querySelector<HTMLElement>('.cloudless-panel-handle[data-panel-id="agent"]');
     // The right panel grows when its edge moves left.
     handle?.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
     await view.cleanup();
@@ -1415,13 +1415,13 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
     const mounting = mount(createTestMountContext({ root, client: backend.client }));
-    await vi.waitFor(() => expect(root.querySelector(".teamarness-panel-chevron")).not.toBeNull(), WAIT);
-    root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    await vi.waitFor(() => expect(root.querySelector(".cloudless-panel-chevron")).not.toBeNull(), WAIT);
+    root.querySelector<HTMLButtonElement>(".cloudless-panel-chevron")?.click();
     release();
     const unmount = await mounting;
-    const side = root.querySelector<HTMLElement>('.teamarness-panel-side[data-panel-id="agent"]');
+    const side = root.querySelector<HTMLElement>('.cloudless-panel-side[data-panel-id="agent"]');
     expect(side?.dataset.collapsed).toBe("true");
-    expect(side?.style.getPropertyValue("--teamarness-panel-width")).toBe("300px");
+    expect(side?.style.getPropertyValue("--cloudless-panel-width")).toBe("300px");
     await unmount();
     host.remove();
     await vi.waitFor(() => expect(backend.view()).toEqual({ layout: { agent: { width: 300, collapsed: true } } }), WAIT);
@@ -1435,7 +1435,7 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     if (!input) throw new Error("chat input missing");
     input.value = "keep me, edited";
     input.dispatchEvent(new Event("input", { bubbles: true }));
-    first.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    first.root.querySelector<HTMLButtonElement>(".cloudless-panel-chevron")?.click();
     expect(first.input()).toBe(input);
     expect(input.value).toBe("keep me, edited");
     await first.cleanup();
@@ -1458,14 +1458,14 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
     const side = view.side();
     expect(side?.querySelector('[data-role="status"]')?.textContent).toBe("Ready: Scout.");
     expect(side?.querySelector('[data-role="model-summary"]')?.textContent).toContain("deepseek/deepseek-chat");
-    const toggle = side?.querySelector<HTMLInputElement>('.package-switch[data-contract="dev.teamarness.documents#agent"]');
+    const toggle = side?.querySelector<HTMLInputElement>('.package-switch[data-contract="team.cloudless.documents#agent"]');
     expect(toggle?.checked).toBe(false);
     if (!toggle) throw new Error("switch missing");
     toggle.checked = true;
     toggle.dispatchEvent(new Event("change", { bubbles: true }));
     await vi.waitFor(() => expect(side?.querySelector<HTMLInputElement>(".package-switch")?.checked).toBe(true), WAIT);
     expect(backend.fake.calls.filter((call) => call.operation === "agent.packages.set").map((call) => call.payload))
-      .toEqual([{ contract: "dev.teamarness.documents#agent", enabled: true, major: 1 }]);
+      .toEqual([{ contract: "team.cloudless.documents#agent", enabled: true, major: 1 }]);
     side?.querySelector<HTMLButtonElement>('button[data-action="open-settings"]')?.click();
     expect(openSettings).toHaveBeenCalledTimes(1);
     await view.cleanup();
@@ -1488,7 +1488,7 @@ describe("Agent Package UI right panel (shell-refresh)", () => {
       copyLink,
     };
     const view = await mountOn(fakeBackend({ status: READY }), { links });
-    view.root.querySelector<HTMLButtonElement>(".teamarness-panel-chevron")?.click();
+    view.root.querySelector<HTMLButtonElement>(".cloudless-panel-chevron")?.click();
     await view.cleanup();
     expect(setCurrentResource.mock.calls.filter(([resource]) => resource !== null)).toEqual([]);
     expect(copyLink).not.toHaveBeenCalled();

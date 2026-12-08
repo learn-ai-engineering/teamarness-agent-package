@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Refreshes the Provider contract copies in `backend/catalog/` from a Teamarness checkout.
+// Refreshes the Provider contract copies in `backend/catalog/` from a Cloudless checkout.
 //
 // Usage:
-//   node scripts/refresh-catalog.mjs --from <teamarness-checkout>
-//   node scripts/refresh-catalog.mjs --headroom --from <teamarness-checkout> --revision <rev> <provider>...
+//   node scripts/refresh-catalog.mjs --from <cloudless-checkout>
+//   node scripts/refresh-catalog.mjs --headroom --from <cloudless-checkout> --revision <rev> <provider>...
 //
 // The first form refreshes the bundled snapshot: each Provider's `ports.json` in the checkout's
 // working tree is copied byte for byte, and `provenance.json` records the checkout's revision,
@@ -33,8 +33,8 @@ const catalogDirectory = join(projectRoot, "backend/catalog");
 const headroomDirectory = join(catalogDirectory, "headroom");
 
 const USAGE =
-  "usage: node scripts/refresh-catalog.mjs --from <teamarness-checkout>\n" +
-  "       node scripts/refresh-catalog.mjs --headroom --from <teamarness-checkout> --revision <rev> <provider>...\n";
+  "usage: node scripts/refresh-catalog.mjs --from <cloudless-checkout>\n" +
+  "       node scripts/refresh-catalog.mjs --headroom --from <cloudless-checkout> --revision <rev> <provider>...\n";
 
 function fail() {
   process.stderr.write(USAGE);
@@ -93,7 +93,7 @@ if (headroom) {
     const bytes = git("show", `${commit}:packages/${provider}-package/ports.json`);
     const name = `${provider}.ports.json`;
     await writeFile(join(headroomDirectory, name), bytes);
-    provenance.files[name] = { teamarnessRevision: commit, sha256: digest(bytes) };
+    provenance.files[name] = { cloudlessRevision: commit, sha256: digest(bytes) };
   }
   provenance.files = Object.fromEntries(
     Object.entries(provenance.files).sort(([a], [b]) => a.localeCompare(b)),
@@ -112,10 +112,10 @@ if (headroom) {
     files[name] = digest(bytes);
   }
   const provenance = {
-    teamarnessRevision: git("rev-parse", "HEAD").toString("utf8").trim(),
-    teamarnessRevisionDirty: git("status", "--porcelain").toString("utf8").trim() !== "",
+    cloudlessRevision: git("rev-parse", "HEAD").toString("utf8").trim(),
+    cloudlessRevisionDirty: git("status", "--porcelain").toString("utf8").trim() !== "",
     files,
   };
   await writeFile(join(catalogDirectory, "provenance.json"), `${JSON.stringify(provenance, null, 2)}\n`);
-  process.stdout.write(`catalog refreshed from ${provenance.teamarnessRevision}\n`);
+  process.stdout.write(`catalog refreshed from ${provenance.cloudlessRevision}\n`);
 }

@@ -35,7 +35,7 @@
     } }
   },
   "contracts": [{
-    "identity": "dev.teamarness.conversations", "major": 1, "minor": 2,
+    "identity": "team.cloudless.conversations", "major": 1, "minor": 2,
     "description": "Conversations Messages posted by the local Installation Person or a locally bound Workspace Agent, bounded Channel and Message reads, and live Workspace projection invalidation.",
     "ports": [
       { "name": "message.post", "kind": "command", "description": "Post a Message as the Host-derived actor: the local Installation Person, or the Workspace Agent the calling Package Instance is bound to (1.1), whose key then signs the Message. A Person from another Installation is refused. An uncertain command must not be retried automatically.",

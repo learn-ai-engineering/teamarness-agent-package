@@ -25,7 +25,7 @@
     } }
   },
   "contracts": [{
-    "identity": "dev.teamarness.documents", "major": 1, "minor": 1,
+    "identity": "team.cloudless.documents", "major": 1, "minor": 1,
     "description": "Documents as Canonical Markdown with opaque version tokens: list, read, base-versioned revise by the local Installation Person or a locally bound Workspace Agent (1.1), and live change invalidation.",
     "ports": [
       { "name": "document.list", "kind": "query", "description": "List Collections and Documents in Order Key order, at most 64 per page; pass next as after for the following page. With collectionId, only that Collection's Documents. version is present only for an available body. Errors: documents.unknown_collection, documents.invalid_cursor.",

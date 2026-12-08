@@ -11,8 +11,8 @@ use std::sync::OnceLock;
 
 /// Every bundled skill as `(directory, SKILL.md source)`.
 pub const SKILLS: &[(&str, &str)] = &[(
-    "teamarness-packages",
-    include_str!("../skills/teamarness-packages/SKILL.md"),
+    "cloudless-packages",
+    include_str!("../skills/cloudless-packages/SKILL.md"),
 )];
 
 /// The longest skill name the specification allows.
@@ -171,8 +171,8 @@ mod tests {
         }
         let packages = skills
             .iter()
-            .find(|skill| skill.name == "teamarness-packages")
-            .expect("teamarness-packages ships");
+            .find(|skill| skill.name == "cloudless-packages")
+            .expect("cloudless-packages ships");
         assert!(packages.body.contains("__runtime_guide"));
         assert!(packages.body.contains("agent.tool_outcome_unknown"));
     }

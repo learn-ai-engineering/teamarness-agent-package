@@ -1,12 +1,12 @@
 # Working on Agent
 
-This repository contains the standalone Teamarness Package `dev.teamarness.agent`. Read this file before changing its contract, Backend, UI, persisted data, dependencies, or build output.
+This repository contains the standalone Cloudless Package `team.cloudless.agent`. Read this file before changing its contract, Backend, UI, persisted data, dependencies, or build output.
 
 ## The system this Package joins
 
-Teamarness is a local-first, peer-to-peer team workspace. A team can use one desktop application while Packages provide separate product capabilities.
+Cloudless is a local-first, peer-to-peer team workspace. A team can use one desktop application while Packages provide separate product capabilities.
 
-The Teamarness Core Runtime owns authority and behavior shared by Packages:
+The Cloudless Core Runtime owns authority and behavior shared by Packages:
 
 - Installation identity;
 - Workspace creation and selection;
@@ -14,9 +14,9 @@ The Teamarness Core Runtime owns authority and behavior shared by Packages:
 - Package lifecycle; and
 - implementations of declared Semantic Capabilities.
 
-The Teamarness Shell owns desktop navigation and Package UI mounting. The Package Host admits Package bytes, starts Package Backends, routes declared requests, supplies Workspace context and data paths, and supervises Backend processes.
+The Cloudless Shell owns desktop navigation and Package UI mounting. The Package Host admits Package bytes, starts Package Backends, routes declared requests, supplies Workspace context and data paths, and supervises Backend processes.
 
-This Package owns its product domain. That includes its request schemas, domain rules, validation, records, migrations, projections, policy, Backend behavior, and UI. Keep product-specific behavior here rather than expecting a change to the Teamarness Core Runtime, Shell, or Package Host.
+This Package owns its product domain. That includes its request schemas, domain rules, validation, records, migrations, projections, policy, Backend behavior, and UI. Keep product-specific behavior here rather than expecting a change to the Cloudless Core Runtime, Shell, or Package Host.
 
 ## Runtime path
 
@@ -25,7 +25,7 @@ A normal request follows this path:
 ```text
 Package UI
   -> mount-scoped PackageClient
-  -> Teamarness Package Host
+  -> Cloudless Package Host
   -> supervised Package Backend
   -> Package-owned behavior or data
   -> response through the same declared contract
@@ -43,7 +43,7 @@ The Steward changes Host-owned selections in Configuration's Packages section. E
 
 | Path | Responsibility |
 |---|---|
-| `teamarness.package.json` | Declares Package identity, compatibility, Backend artifacts, UI artifacts, the UI contract, assets, and required capabilities. |
+| `cloudless.package.json` | Declares Package identity, compatibility, Backend artifacts, UI artifacts, the UI contract, assets, and required capabilities. |
 | `ui-contract.json` | Contains closed JSON schemas for every UI request, response, subscription request, and event. |
 | `backend/src/lib.rs` | Owns domain behavior, lifecycle handling, validation, and Package data. |
 | `backend/src/harness.rs` | The Conversations reply harness, and the shared turn (`final_text`) both reply sources post from. |
@@ -56,7 +56,7 @@ The Steward changes Host-owned selections in Configuration's Packages section. E
 | `backend/src/access.rs` | Decides which contracts are listed and usable. |
 | `backend/src/packages.rs` | Historical `packages.json` storage regressions only; no production authorization. |
 | `backend/src/skills.rs` and `backend/skills/` | The Agent's compiled-in skills. |
-| `backend/catalog/` | Verbatim Provider `ports.json` copies and `provenance.json`. Refresh with `node scripts/refresh-catalog.mjs --from <teamarness-checkout>`; never edit by hand. |
+| `backend/catalog/` | Verbatim Provider `ports.json` copies and `provenance.json`. Refresh with `node scripts/refresh-catalog.mjs --from <cloudless-checkout>`; never edit by hand. |
 | `backend/catalog/headroom/` | Test-only verbatim copies of real Provider contracts, each with its own revision in `provenance.json`, that measure tool-preparation headroom. Refresh with `node scripts/refresh-catalog.mjs --headroom --from <checkout> --revision <rev> <provider>...`; never edit by hand. |
 | `backend/src/main.rs` | Starts the Backend through the vendored SDK. Keep it thin. |
 | `backend/tests/` | Exercises Backend behavior through the SDK test harness, with no protocol frames. |
@@ -71,15 +71,15 @@ The Steward changes Host-owned selections in Configuration's Packages section. E
 | `scripts/validate-dist.mjs` | Applies Package Admission's rules to `dist/` for the native target and smoke-launches the Backend. |
 | `scripts/verify-vendor.mjs` | Fails when a vendored SDK file no longer matches recorded provenance. |
 | `headless/agent-setup` | The headless answers-file setup (Bash plus `python3 -I`). It drives only the Host operator CLI and this contract's requests. The build ships it as `dist/agent-setup`, beside the Package Directory. |
-| `scripts/agent-setup.test.mjs` and `scripts/fixtures/fake-teamarness-headless` | Exercise `agent-setup` against a fake Host client modeled on the real one's output. |
+| `scripts/agent-setup.test.mjs` and `scripts/fixtures/fake-cloudless-headless` | Exercise `agent-setup` against a fake Host client modeled on the real one's output. |
 | `scripts/verify-catalog.mjs` | Fails when a bundled or headroom catalog file no longer matches its `provenance.json` (`npm run check:catalog`). |
-| `scripts/refresh-catalog.mjs` | Copies Provider `ports.json` files from a Teamarness checkout and rewrites catalog provenance. |
-| `vendor/teamarness/` | Contains the generated copies of the Package Process Protocol and SDK source used by this project. |
-| `teamarness-authoring.json` | Records template, protocol, UI host, SDK provenance, and request namespace information. |
+| `scripts/refresh-catalog.mjs` | Copies Provider `ports.json` files from a Cloudless checkout and rewrites catalog provenance. |
+| `vendor/cloudless/` | Contains the generated copies of the Package Process Protocol and SDK source used by this project. |
+| `cloudless-authoring.json` | Records template, protocol, UI host, SDK provenance, and request namespace information. |
 | `Cargo.lock` and `package-lock.json` | Lock this project's Rust and JavaScript dependency graphs. Commit both. |
 | `dist/` | Generated Package Directory output. Never edit it by hand. |
 
-The root Cargo and npm workspaces belong to this Package project. This project must build without a Teamarness checkout path.
+The root Cargo and npm workspaces belong to this Package project. This project must build without a Cloudless checkout path.
 
 ## Design rules
 
@@ -113,9 +113,9 @@ Prefer deterministic pure functions for rules that can be expressed that way. Te
 When generated output includes a seed, revision, mode, or other value that is meant to affect the result, test the result itself. Use fixed inputs at the pure behavior seam and prove both directions: equal inputs produce equal output, and selected unequal inputs produce unequal output. A test is wrong if only metadata changes while the meaningful output stays fixed.
 
 
-The Backend receives its Package Data Directory at activation, as `Activation::data_directory()`. Use that supplied path. Do not hard-code an application-data path, inspect Teamarness databases, or store Package records in the project directory.
+The Backend receives its Package Data Directory at activation, as `Activation::data_directory()`. Use that supplied path. Do not hard-code an application-data path, inspect Cloudless databases, or store Package records in the project directory.
 
-A Package Data Directory belongs to one Package Identity, Workspace, and Installation. Data is not global across Workspaces. Teamarness does not inspect, migrate, back up, delete, synchronize, or share Package-owned files for you.
+A Package Data Directory belongs to one Package Identity, Workspace, and Installation. Data is not global across Workspaces. Cloudless does not inspect, migrate, back up, delete, synchronize, or share Package-owned files for you.
 
 Keep lifecycle operations bounded. The vendored SDK handles the Package Process Protocol and control-frame machinery: build a `Router`, register typed handlers, and let the activation hook produce the state those handlers share. Do not hand-write protocol frames.
 
@@ -139,11 +139,11 @@ The SDK owns the codes that are not about this product: `package.not_active`, `p
 
 ### Testing the Backend without frames
 
-`backend/tests/` drives the Backend through `teamarness_package_sdk::testing::{HarnessBuilder, Harness}`: activate, request, subscribe, suspend, recover, dispose, shutdown — with a real temporary Package Data Directory and no hand-built frames. `assert_router_matches_contract` proves the router and `ui-contract.json` declare the same operations, so a contract change without a handler fails the tests.
+`backend/tests/` drives the Backend through `cloudless_package_sdk::testing::{HarnessBuilder, Harness}`: activate, request, subscribe, suspend, recover, dispose, shutdown — with a real temporary Package Data Directory and no hand-built frames. `assert_router_matches_contract` proves the router and `ui-contract.json` declare the same operations, so a contract change without a handler fails the tests.
 
 ### Typed UI requests
 
-The UI calls `typedPackageClient<AgentContract>(context.client)`, whose types come from `ui-contract.json` through `teamarness-contract-types`. Change the contract first, then run `npm run contract-types --workspace @teamarness/agent-package-ui` to regenerate `ui/src/contract.generated.ts` and commit it. `npm run typecheck` fails when the committed types are stale, and the UI cannot name an operation or build a payload the contract does not describe.
+The UI calls `typedPackageClient<AgentContract>(context.client)`, whose types come from `ui-contract.json` through `cloudless-contract-types`. Change the contract first, then run `npm run contract-types --workspace @cloudless/agent-package-ui` to regenerate `ui/src/contract.generated.ts` and commit it. `npm run typecheck` fails when the committed types are stale, and the UI cannot name an operation or build a payload the contract does not describe.
 
 Adopt Package CSS with `adoptPackageStyles(context.root, ...)` and drop it in the unmount. Present a failure with `describePackageError(error)`, and ignore an aborted request with `isAbortError(error)`.
 
@@ -159,15 +159,15 @@ Use semantic controls and accessible names. Mark purely decorative content outsi
 
 ### Treat P2P and capabilities as explicit dependencies
 
-Teamarness is a P2P application, but that does not make Package records synchronized. Do not open direct peer connections or assume access to Core Runtime transport, identities, keys, membership state, databases, or secrets.
+Cloudless is a P2P application, but that does not make Package records synchronized. Do not open direct peer connections or assume access to Core Runtime transport, identities, keys, membership state, databases, or secrets.
 
-A Package uses Teamarness-owned authority only through versioned Semantic Capabilities declared in `teamarness.package.json` and granted by the host. Add a capability only when the product requires it. Define the behavior and failure cases before changing the manifest.
+A Package uses Cloudless-owned authority only through versioned Semantic Capabilities declared in `cloudless.package.json` and granted by the host. Add a capability only when the product requires it. Define the behavior and failure cases before changing the manifest.
 
 Package source, trust, Workspace enablement, synchronization, sharing, networking, and collaboration are separate decisions. A local registration provides none of them automatically.
 
 ## Artifact rules
 
-`npm run build` creates `dist/dev.teamarness.agent/`. That Package Directory is the unit Teamarness validates and runs. The assembler writes final sizes and lowercase SHA-256 digests after copying the final files.
+`npm run build` creates `dist/team.cloudless.agent/`. That Package Directory is the unit Cloudless validates and runs. The assembler writes final sizes and lowercase SHA-256 digests after copying the final files.
 
 Do not edit `dist/` after assembly. Any byte change makes the manifest declaration stale.
 
@@ -175,23 +175,23 @@ The foundation assembler copies one Backend executable, `ui/dist/index.js`, and 
 
 If you add UI assets, another Backend, or another target platform, update all of the following together:
 
-- `teamarness.package.json`;
+- `cloudless.package.json`;
 - `scripts/assemble-package.mjs`;
 - `scripts/targets.mjs` (`supportedTargets`), for another target platform;
 - build dependencies and commands; and
 - tests that verify final paths, permissions, sizes, and digests.
 
-Do not add this project to the Teamarness Cargo or npm workspaces. Do not edit Teamarness application Package metadata for an installation-local Package.
+Do not add this project to the Cloudless Cargo or npm workspaces. Do not edit Cloudless application Package metadata for an installation-local Package.
 
 ## Vendored SDK policy
 
-The source under `vendor/teamarness/` was copied from the Teamarness checkout that created this project. It makes the project independent of that checkout.
+The source under `vendor/cloudless/` was copied from the Cloudless checkout that created this project. It makes the project independent of that checkout.
 
 Treat vendored SDK files as external infrastructure. Do not modify them to implement Package behavior or to work around a contract mistake. Change Package code first. If an SDK defect blocks correct implementation, report the exact defect and the smallest upstream change needed.
 
-`teamarness-authoring.json` records which checkout the copy came from — `sdkRevision`, `sdkRevisionDirty` — and a digest of every vendored tree. `npm run check:vendor` recomputes those digests as part of `npm test`, so a failure there means a vendored file was edited: restore it rather than weakening the check. From a Teamarness checkout, `npm run create:package -- --vendor-report <project>` reports which trees differ from that checkout, and changes nothing.
+`cloudless-authoring.json` records which checkout the copy came from — `sdkRevision`, `sdkRevisionDirty` — and a digest of every vendored tree. `npm run check:vendor` recomputes those digests as part of `npm test`, so a failure there means a vendored file was edited: restore it rather than weakening the check. From a Cloudless checkout, `npm run create:package -- --vendor-report <project>` reports which trees differ from that checkout, and changes nothing.
 
-There is no general supported in-place SDK upgrade. `scripts/refresh-sdk.mjs` reproduces the exact clean canonical Host generator snapshot it pins; it refuses other revisions and records every tree digest. It pins Host `main` `52a711d` (the `shell-refresh` merge released as v0.2.0: SDK 0.2.0, UI host contract 4), which replaced the pre-merge branch snapshot `f443689`. After a refresh, keep the `@teamarness/package-ui-sdk` pin in `ui/package.json` equal to the vendored version. Teamarness SDK fixes do not arrive in this repository automatically. Preserve source notices, license metadata, relative dependency paths, and `teamarness-authoring.json` provenance.
+There is no general supported in-place SDK upgrade. `scripts/refresh-sdk.mjs` reproduces the exact clean canonical Host generator snapshot it pins; it refuses other revisions and records every tree digest. It pins Host `main` `52a711d` (the `shell-refresh` merge released as v0.2.0: SDK 0.2.0, UI host contract 4), which replaced the pre-merge branch snapshot `f443689`. After a refresh, keep the `@cloudless/package-ui-sdk` pin in `ui/package.json` equal to the vendored version. Cloudless SDK fixes do not arrive in this repository automatically. Preserve source notices, license metadata, relative dependency paths, and `cloudless-authoring.json` provenance.
 
 ## Security model
 
@@ -205,7 +205,7 @@ Review both Backend and UI dependencies before shipping or registering the Packa
 
 Before editing:
 
-1. Read `teamarness.package.json`, `ui-contract.json`, and `teamarness-authoring.json`.
+1. Read `cloudless.package.json`, `ui-contract.json`, and `cloudless-authoring.json`.
 2. Read the relevant Backend and UI tests.
 3. Read the local SDK README for any interface you will use.
 4. State the product behavior, ownership boundary, files to change, and tests to add.
@@ -232,7 +232,7 @@ npm run build
 
 `npm run lint` already runs `cargo fmt --all --check` and `cargo clippy`.
 
-Then inspect `dist/dev.teamarness.agent/` and report:
+Then inspect `dist/team.cloudless.agent/` and report:
 
 - which behavior changed;
 - which contract operations changed;

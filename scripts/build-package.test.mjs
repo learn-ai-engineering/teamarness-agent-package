@@ -14,7 +14,7 @@ const script = join(dirname(fileURLToPath(import.meta.url)), "build-package.mjs"
  * either runs.
  */
 async function build(host, argv) {
-  const stubs = await mkdtemp(join(tmpdir(), "teamarness-build-test-"));
+  const stubs = await mkdtemp(join(tmpdir(), "cloudless-build-test-"));
   const calls = join(stubs, "calls.log");
   try {
     await writeFile(join(stubs, "rustc"), `#!/bin/sh\nprintf 'rustc 1.0.0\\nhost: ${host}\\nrelease: 1.0.0\\n'\n`);

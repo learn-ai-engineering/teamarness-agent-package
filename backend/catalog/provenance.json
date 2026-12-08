@@ -1,9 +1,10 @@
 {
-  "teamarnessRevision": "d25a42d3ef47a168a22ba4275c4b06d0468e19ca",
-  "teamarnessRevisionDirty": false,
+  "cloudlessRevision": "d25a42d3ef47a168a22ba4275c4b06d0468e19ca",
+  "cloudlessRevisionDirty": false,
+  "rename": "Provider names rewritten for the rename to Cloudless (README History); contract content otherwise as at the recorded revision",
   "files": {
-    "conversations.ports.json": "sha256:9558e533b61f19228f19f9ca1a52c59c1bf635ca9658755e2fab61031cb28874",
-    "documents.ports.json": "sha256:39988506497bfe2a65e779aff0f370d2e572465023b29e20384cbac25b921606",
-    "exhibits.ports.json": "sha256:9109c926206f76eadccd59844068703ddb354ff59b7e6651056b322d35c912d0"
+    "conversations.ports.json": "sha256:455ae97cfddf3bb232acd444b4edde4d6b079210a8c88e4bbcb07012f21eb548",
+    "documents.ports.json": "sha256:4823554a751c7a5e2ecdadbb2dd0b0a5fbfa460205ea2ed4f0937d5eadd37abb",
+    "exhibits.ports.json": "sha256:dec69569c34420fea1710dbc1211b225a68b025a594e914987d2ea0ab87a0f55"
   }
 }

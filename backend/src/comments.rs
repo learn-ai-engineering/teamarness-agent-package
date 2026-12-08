@@ -16,12 +16,12 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::time::Duration;
 
+use cloudless_package_sdk::CancellationToken;
+use cloudless_package_sdk::capabilities::agent_binding::BoundAgent;
+use cloudless_package_sdk::capabilities::principals::{Principal, PrincipalKind};
+use cloudless_package_sdk::ports::{PortAccess, PortClient};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use teamarness_package_sdk::CancellationToken;
-use teamarness_package_sdk::capabilities::agent_binding::BoundAgent;
-use teamarness_package_sdk::capabilities::principals::{Principal, PrincipalKind};
-use teamarness_package_sdk::ports::{PortAccess, PortClient};
 use tokio::task::JoinSet;
 
 use crate::harness::{
@@ -33,9 +33,9 @@ use crate::model::{ChatMessage, ModelClient};
 use crate::progress::Cursor;
 use crate::tools::{PortCaller, ToolContext};
 
-pub const DOCUMENTS_CONTRACT: &str = "dev.teamarness.documents";
+pub const DOCUMENTS_CONTRACT: &str = "team.cloudless.documents";
 /// The progress entry of the Workspace-wide Comment feed. Channel IDs never contain `#`.
-pub const PROGRESS_KEY: &str = "dev.teamarness.documents#comments";
+pub const PROGRESS_KEY: &str = "team.cloudless.documents#comments";
 
 /// The published `comment.changes` bound, and finite work per pass.
 const CHANGE_LIMIT: usize = 32;
@@ -325,7 +325,7 @@ impl Loop {
 
     async fn cursor(&self) -> Result<Option<Cursor>, ()> {
         let progress = self.inputs.progress.clone();
-        teamarness_package_sdk::blocking(&self.work, move |_| {
+        cloudless_package_sdk::blocking(&self.work, move |_| {
             progress
                 .lock()
                 .map_err(|_| crate::storage_failed())
@@ -339,7 +339,7 @@ impl Loop {
     async fn save(&mut self, cursor: &Cursor, rebaseline: bool) -> bool {
         let progress = self.inputs.progress.clone();
         let cursor = cursor.clone();
-        let saved = teamarness_package_sdk::blocking(&self.work, move |token| {
+        let saved = cloudless_package_sdk::blocking(&self.work, move |token| {
             if token.is_cancelled() {
                 return Err(crate::storage_failed());
             }
@@ -380,7 +380,7 @@ impl Loop {
         };
         // The same mutex protects blocking settings writes; never wait for it on this worker.
         let settings = self.inputs.settings.clone();
-        let configured = teamarness_package_sdk::blocking(&self.work, move |cancel| {
+        let configured = cloudless_package_sdk::blocking(&self.work, move |cancel| {
             let store = settings.lock().map_err(|_| crate::storage_failed())?;
             if cancel.is_cancelled() {
                 return Err(crate::storage_failed());

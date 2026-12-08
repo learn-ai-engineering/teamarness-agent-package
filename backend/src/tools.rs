@@ -16,10 +16,10 @@ use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 use std::future::Future;
 
+use cloudless_package_sdk::ports::{PortAccess, PortClient};
+use cloudless_package_sdk::{BackendError, CancellationToken};
 use jsonschema::{Draft, Validator};
 use serde_json::{Map, Value, json};
-use teamarness_package_sdk::ports::{PortAccess, PortClient};
-use teamarness_package_sdk::{BackendError, CancellationToken};
 
 use crate::access::display_name;
 use crate::catalog::{CatalogContract, CatalogPort, GUIDE_PORT, PortKind, alias};
@@ -895,7 +895,7 @@ mod tests {
     use super::*;
     use crate::catalog::{BundledCatalog, Catalog, parse_document};
 
-    const EXHIBITS: &str = "dev.teamarness.exhibits";
+    const EXHIBITS: &str = "team.cloudless.exhibits";
 
     /// One recorded port request: contract, port, kind and request.
     type Sent = (String, String, &'static str, Value);
@@ -1354,11 +1354,11 @@ mod tests {
         assert!(names.contains(&"conversations__message_post"));
 
         assert_eq!(
-            tool_name("dev.teamarness.exhibits", "exhibit.list").unwrap(),
+            tool_name("team.cloudless.exhibits", "exhibit.list").unwrap(),
             "exhibits__exhibit_list"
         );
-        assert!(tool_name("dev.teamarness.exhibits", &"x".repeat(60)).is_err());
-        assert!(tool_name("dev.teamarness.ex hibits", "list").is_err());
+        assert!(tool_name("team.cloudless.exhibits", &"x".repeat(60)).is_err());
+        assert!(tool_name("team.cloudless.ex hibits", "list").is_err());
 
         // Two contracts with one alias clash.
         let mut twin = usable(&[EXHIBITS]).remove(0);
@@ -1644,7 +1644,7 @@ mod tests {
     async fn events_are_not_tools() {
         let ports = FakePorts::ok();
         let tools = PortTools::new(
-            &usable(&["dev.teamarness.conversations", "dev.teamarness.documents"]),
+            &usable(&["team.cloudless.conversations", "team.cloudless.documents"]),
             ports.clone(),
         )
         .unwrap();
@@ -1774,7 +1774,7 @@ mod tests {
                 name: "Exhibits".into(),
                 guide_tool: "exhibits__runtime_guide".into(),
                 summary: "Author Exhibits: static multi-page websites (HTML, CSS, JavaScript, \
-                          images, media, WebAssembly) that a Person views inside Teamarness."
+                          images, media, WebAssembly) that a Person views inside Cloudless."
                     .into(),
             }]
         );
@@ -1820,7 +1820,7 @@ mod tests {
         let tools = Toolset::for_turn(&usable(&[EXHIBITS]), ports.clone(), bundled).unwrap();
         let outcome = tools
             .run(
-                &call(SKILL_READ, r#"{"name": "teamarness-packages"}"#),
+                &call(SKILL_READ, r#"{"name": "cloudless-packages"}"#),
                 &cancel,
             )
             .await;

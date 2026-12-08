@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Sets up the Agent Package (dev.teamarness.agent) on a headless Teamarness Host from one
+# Sets up the Agent Package (team.cloudless.agent) on a headless Cloudless Host from one
 # answers file. See docs/headless-onboarding.md.
 #
 #   agent-setup --print-template [<path>]   write a commented answers template
 #   agent-setup --answers <file>            apply it; safe to run again
 #   agent-setup --help
 #
-# The build ships this file as dist/agent-setup, beside dist/dev.teamarness.agent/. It needs
+# The build ships this file as dist/agent-setup, beside dist/team.cloudless.agent/. It needs
 # Bash and Python 3.11 or later. It drives only the Host's operator CLI and this Package's
 # declared requests. Exit codes: 0 ok, 1 operational failure or unknown outcome, 2 invalid
 # answers or input.
@@ -23,14 +23,14 @@ import sys
 import tempfile
 import time
 
-IDENTITY = "dev.teamarness.agent"
+IDENTITY = "team.cloudless.agent"
 CONSENT = {"acceptedRisks": ["filesystem", "network", "process"]}
 USAGE = """usage: agent-setup --print-template [<path>]
        agent-setup --answers <file>
        agent-setup --help
 
-Sets up the Agent Package (dev.teamarness.agent) in one Workspace of a running
-headless Teamarness Host. --print-template writes a commented answers file to
+Sets up the Agent Package (team.cloudless.agent) in one Workspace of a running
+headless Cloudless Host. --print-template writes a commented answers file to
 stdout, or to <path>, which must not exist yet. Fill it in, then run
 --answers <file>. Setup reads the current state first and changes only what
 differs, so running it again with the same answers changes nothing.
@@ -44,12 +44,12 @@ TEMPLATE = """\
 # Setup is safe to run again: it changes only what differs from these answers.
 
 # The headless Host. The defaults match the Host's install guide.
-host_app = "~/.local/lib/teamarness-headless/teamarness-headless"
-host_data_dir = "~/.local/share/teamarness-headless"
+host_app = "~/.local/lib/cloudless-headless/cloudless-headless"
+host_data_dir = "~/.local/share/cloudless-headless"
 
 # The copied Package Directory. Setup installs from it if the Host has not
 # registered the Agent Package yet. Setup does not copy or build it.
-package_dir = "~/.local/lib/teamarness-packages/dev.teamarness.agent"
+package_dir = "~/.local/lib/cloudless-packages/team.cloudless.agent"
 
 # Installing runs the Agent's Backend as native code with your account's
 # filesystem, network and process authority. It is not sandboxed. Set this to
@@ -58,7 +58,7 @@ accept_native_code_risks = false
 
 # The Workspace to configure: its name as shown in the desktop app (or its
 # 32-character ID from `tm workspace list`, after
-# `source ~/.config/teamarness-headless/helpers.sh`). If several joined Workspaces
+# `source ~/.config/cloudless-headless/helpers.sh`). If several joined Workspaces
 # have this name, setup stops and lists their IDs; use one of those instead.
 # Run setup once per Workspace, each with its own answers file.
 workspace = ""
@@ -97,10 +97,10 @@ context_messages = 20
 # Every listed Package must be installed in this Workspace, or setup stops
 # before it changes any of them. An empty list turns every Package off.
 enable = [
-  "dev.teamarness.backlog",
-  "dev.teamarness.conversations",
-  "dev.teamarness.documents",
-  "dev.teamarness.exhibits",
+  "team.cloudless.backlog",
+  "team.cloudless.conversations",
+  "team.cloudless.documents",
+  "team.cloudless.exhibits",
 ]
 """
 
@@ -163,9 +163,9 @@ def load_answers(path):
     if unknown:
         fail_invalid(f"unknown answers key: {', '.join(unknown)}")
     answers = {}
-    answers["host_app"] = path_answer(data, "host_app", "~/.local/lib/teamarness-headless/teamarness-headless")
-    answers["host_data_dir"] = path_answer(data, "host_data_dir", "~/.local/share/teamarness-headless")
-    answers["package_dir"] = path_answer(data, "package_dir", "~/.local/lib/teamarness-packages/dev.teamarness.agent")
+    answers["host_app"] = path_answer(data, "host_app", "~/.local/lib/cloudless-headless/cloudless-headless")
+    answers["host_data_dir"] = path_answer(data, "host_data_dir", "~/.local/share/cloudless-headless")
+    answers["package_dir"] = path_answer(data, "package_dir", "~/.local/lib/cloudless-packages/team.cloudless.agent")
     consent = data.get("accept_native_code_risks", False)
     if not isinstance(consent, bool):
         fail_invalid("accept_native_code_risks must be true or false")

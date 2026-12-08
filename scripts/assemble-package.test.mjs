@@ -7,17 +7,17 @@ import test from "node:test";
 
 import { assemblePackage } from "./assemble-package.mjs";
 
-const identity = "dev.teamarness.fixture";
+const identity = "team.cloudless.fixture";
 const zeroDigest = "0".repeat(64);
 const MAC = "aarch64-apple-darwin";
 const LINUX = "x86_64-unknown-linux-gnu";
-const backendPath = (target) => `backend/teamarness-generated-package-backend-${target}`;
+const backendPath = (target) => `backend/cloudless-generated-package-backend-${target}`;
 const placeholder = (target) => ({ target, path: backendPath(target), size: 0, sha256: zeroDigest });
 // Cargo writes a `--target <triple>` build under `<target-dir>/<triple>/release/`.
-const builtBackend = (root, target) => join(root, "target", target, "release/teamarness-agent-package");
+const builtBackend = (root, target) => join(root, "target", target, "release/cloudless-agent-package");
 
 async function fixtureRoot({ backends = [placeholder(MAC), placeholder(LINUX)] } = {}) {
-  const root = await mkdtemp(join(tmpdir(), "teamarness-assembler-test-"));
+  const root = await mkdtemp(join(tmpdir(), "cloudless-assembler-test-"));
   for (const directory of ["target/release", `target/${MAC}/release`, `target/${LINUX}/release`]) {
     await mkdir(join(root, directory), { recursive: true });
   }
@@ -26,7 +26,7 @@ async function fixtureRoot({ backends = [placeholder(MAC), placeholder(LINUX)] }
   // A minimal Cargo project lets the assembler ask Cargo for the target directory.
   await writeFile(join(root, "Cargo.toml"), '[package]\nname = "assembler-fixture"\nversion = "0.1.0"\nedition = "2024"\n\n[workspace]\n');
   await writeFile(join(root, "src/main.rs"), "fn main() {}\n");
-  await writeFile(join(root, "teamarness.package.json"), JSON.stringify({
+  await writeFile(join(root, "cloudless.package.json"), JSON.stringify({
     schemaVersion: 1,
     identity,
     version: "1.0.0",
@@ -61,7 +61,7 @@ async function previousOutput(root) {
   const files = [
     [backendPath(MAC), Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0x00, 0xff, 0xfe, 0x0a]), 0o700],
     ["ui/index.js", Buffer.from("export const mount = () => () => {};\n"), 0o600],
-    ["teamarness.package.json", Buffer.from("{\"previous\":true}\n"), 0o600],
+    ["cloudless.package.json", Buffer.from("{\"previous\":true}\n"), 0o600],
   ];
   for (const [path, bytes, mode] of files) {
     await writeFile(join(output, path), bytes, { mode });
@@ -92,21 +92,21 @@ for (const target of [MAC, LINUX]) {
       const backend = Buffer.from(`#!/bin/sh\necho ${target}\n`);
       await writeFile(builtBackend(root, target), backend);
       // A build without `--target` would have landed here; it must never be packaged.
-      await writeFile(join(root, "target/release/teamarness-agent-package"), "stale untargeted build");
+      await writeFile(join(root, "target/release/cloudless-agent-package"), "stale untargeted build");
 
       const sourceUi = await readFile(join(root, "ui/dist/index.js"));
       const sourceContract = await readFile(join(root, "ui-contract.json"));
       const output = await assemblePackage({ projectRoot: root, env: withoutCargoTarget(), target, native: target });
       assert.equal(output, join(root, "dist", identity));
 
-      const manifest = JSON.parse(await readFile(join(output, "teamarness.package.json")));
+      const manifest = JSON.parse(await readFile(join(output, "cloudless.package.json")));
       const ui = await readFile(join(output, manifest.ui.entrypoint.path));
       const contract = await readFile(join(output, manifest.ui.contract.path));
       assert.equal(manifest.identity, identity);
       assert.equal(manifest.backends.length, 1, "only the built target is declared");
       assert.equal(manifest.backends[0].target, target);
       assert.equal(manifest.backends[0].path, backendPath(target));
-      assert.deepEqual(await readdir(join(output, "backend")), [`teamarness-generated-package-backend-${target}`]);
+      assert.deepEqual(await readdir(join(output, "backend")), [`cloudless-generated-package-backend-${target}`]);
       assert.deepEqual(await readFile(join(output, manifest.backends[0].path)), backend);
       assert.deepEqual(ui, sourceUi);
       assert.deepEqual(contract, sourceContract);
@@ -119,14 +119,14 @@ for (const target of [MAC, LINUX]) {
         assert.match(value, /^[0-9a-f]{64}$/);
       }
       assert.equal((await stat(join(output, manifest.backends[0].path))).mode & 0o777, 0o700);
-      for (const path of [manifest.ui.entrypoint.path, manifest.ui.contract.path, "teamarness.package.json"]) {
+      for (const path of [manifest.ui.entrypoint.path, manifest.ui.contract.path, "cloudless.package.json"]) {
         assert.equal((await stat(join(output, path))).mode & 0o777, 0o600, path);
       }
       // The setup script ships beside the Package Directory, never inside it.
       const setup = join(root, "dist", "agent-setup");
       assert.deepEqual(await readFile(setup), await readFile(join(root, "headless/agent-setup")));
       assert.equal((await stat(setup)).mode & 0o777, 0o755);
-      assert.deepEqual((await readdir(output)).sort(), ["backend", "teamarness.package.json", "ui"]);
+      assert.deepEqual((await readdir(output)).sort(), ["backend", "cloudless.package.json", "ui"]);
     } finally {
       await rm(root, { recursive: true, force: true });
     }
@@ -135,13 +135,13 @@ for (const target of [MAC, LINUX]) {
 
 test("reads the targeted Backend from a custom CARGO_TARGET_DIR", async () => {
   const root = await fixtureRoot();
-  const targetDirectory = await mkdtemp(join(tmpdir(), "teamarness-assembler-target-"));
+  const targetDirectory = await mkdtemp(join(tmpdir(), "cloudless-assembler-target-"));
   try {
     const backend = Buffer.from("#!/bin/sh\necho custom target\n");
     await mkdir(join(targetDirectory, MAC, "release"), { recursive: true });
     await mkdir(join(targetDirectory, "release"), { recursive: true });
-    await writeFile(join(targetDirectory, MAC, "release/teamarness-agent-package"), backend);
-    await writeFile(join(targetDirectory, "release/teamarness-agent-package"), "stale untargeted build");
+    await writeFile(join(targetDirectory, MAC, "release/cloudless-agent-package"), backend);
+    await writeFile(join(targetDirectory, "release/cloudless-agent-package"), "stale untargeted build");
     await writeFile(builtBackend(root, MAC), "stale default target directory");
 
     const output = await assemblePackage({
@@ -151,7 +151,7 @@ test("reads the targeted Backend from a custom CARGO_TARGET_DIR", async () => {
       native: MAC,
     });
 
-    const manifest = JSON.parse(await readFile(join(output, "teamarness.package.json")));
+    const manifest = JSON.parse(await readFile(join(output, "cloudless.package.json")));
     assert.deepEqual(await readFile(join(output, manifest.backends[0].path)), backend);
     assert.equal(manifest.backends[0].sha256, digest(backend));
   } finally {
@@ -163,7 +163,7 @@ test("reads the targeted Backend from a custom CARGO_TARGET_DIR", async () => {
 test("refuses when the targeted Backend is missing, even beside an untargeted build, and leaves the previous output unchanged", async () => {
   const root = await fixtureRoot();
   try {
-    await writeFile(join(root, "target/release/teamarness-agent-package"), "stale untargeted build");
+    await writeFile(join(root, "target/release/cloudless-agent-package"), "stale untargeted build");
     const output = await previousOutput(root);
     const before = await snapshot(output);
     await assert.rejects(assemblePackage({ projectRoot: root, env: withoutCargoTarget(), target: MAC, native: MAC }), /ENOENT/);

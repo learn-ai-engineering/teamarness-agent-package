@@ -65,7 +65,7 @@ pub struct CatalogContract {
     pub defs: Map<String, Value>,
 }
 
-/// The last segment of a contract identity: `dev.teamarness.exhibits` → `exhibits`.
+/// The last segment of a contract identity: `team.cloudless.exhibits` → `exhibits`.
 #[must_use]
 pub fn alias(identity: &str) -> &str {
     identity.rsplit('.').next().unwrap_or(identity)
@@ -213,9 +213,9 @@ impl Catalog for BundledCatalog {
 /// Complete, owned metadata for one turn. The SDK verifies chunks, digest and schemas;
 /// this snapshot never grants dispatch authority and is not reused by another turn.
 pub async fn discovered(
-    ports: &teamarness_package_sdk::ports::PortClient,
-) -> Result<Vec<CatalogContract>, teamarness_package_sdk::BackendError> {
-    use teamarness_package_sdk::ports::PortAccess;
+    ports: &cloudless_package_sdk::ports::PortClient,
+) -> Result<Vec<CatalogContract>, cloudless_package_sdk::BackendError> {
+    use cloudless_package_sdk::ports::PortAccess;
     let mut contracts = Vec::new();
     for summary in summaries(ports).await? {
         if !summary.available || !summary.enabled || summary.enabled_major != Some(summary.major) {
@@ -245,18 +245,18 @@ pub async fn discovered(
 /// The UI contract and per-turn snapshot accept at most 32 identities. Fetch through the
 /// SDK's validated pages and stop before accumulating more, even for a changing Host catalog.
 pub async fn summaries(
-    ports: &teamarness_package_sdk::ports::PortClient,
-) -> Result<Vec<teamarness_package_sdk::ports::ContractSummary>, teamarness_package_sdk::BackendError>
+    ports: &cloudless_package_sdk::ports::PortClient,
+) -> Result<Vec<cloudless_package_sdk::ports::ContractSummary>, cloudless_package_sdk::BackendError>
 {
-    use teamarness_package_sdk::ports::PortAccess;
-    let mut rows: Vec<teamarness_package_sdk::ports::ContractSummary> = Vec::new();
+    use cloudless_package_sdk::ports::PortAccess;
+    let mut rows: Vec<cloudless_package_sdk::ports::ContractSummary> = Vec::new();
     let mut cursor = None::<String>;
     let mut cursors = BTreeSet::new();
     loop {
         let page = ports
             .available(PortAccess::Agent, cursor.as_deref())
             .await?;
-        let entries: Vec<teamarness_package_sdk::ports::ContractSummary> =
+        let entries: Vec<cloudless_package_sdk::ports::ContractSummary> =
             serde_json::from_value(page["contracts"].clone()).map_err(|_| invalid_metadata())?;
         if rows.len() + entries.len() > 32
             || (entries.is_empty() && page.get("nextCursor").is_some())
@@ -282,12 +282,8 @@ pub async fn summaries(
     }
 }
 
-fn invalid_metadata() -> teamarness_package_sdk::BackendError {
-    teamarness_package_sdk::BackendError::new(
-        "agent.invalid_metadata",
-        false,
-        serde_json::json!({}),
-    )
+fn invalid_metadata() -> cloudless_package_sdk::BackendError {
+    cloudless_package_sdk::BackendError::new("agent.invalid_metadata", false, serde_json::json!({}))
 }
 
 #[cfg(test)]
@@ -323,13 +319,13 @@ mod tests {
         assert_eq!(
             identities,
             [
-                ("dev.teamarness.conversations", 1, 2),
-                ("dev.teamarness.documents", 1, 1),
-                ("dev.teamarness.exhibits", 1, 0),
+                ("team.cloudless.conversations", 1, 2),
+                ("team.cloudless.documents", 1, 1),
+                ("team.cloudless.exhibits", 1, 0),
             ]
         );
 
-        let conversations = find(&catalog, "dev.teamarness.conversations");
+        let conversations = find(&catalog, "team.cloudless.conversations");
         assert_eq!(
             ports(conversations),
             [
@@ -343,7 +339,7 @@ mod tests {
         let changed = &conversations.ports[2];
         assert!(changed.request.is_none() && changed.response.is_none());
 
-        let exhibits = find(&catalog, "dev.teamarness.exhibits");
+        let exhibits = find(&catalog, "team.cloudless.exhibits");
         assert_eq!(alias(&exhibits.identity), "exhibits");
         assert_eq!(exhibits.ports.len(), 8);
         assert!(exhibits.defs.contains_key("sha256"));
@@ -369,7 +365,7 @@ mod tests {
             .filter(|contract| contract.has_guide)
             .map(|contract| contract.identity.as_str())
             .collect();
-        assert_eq!(guided, ["dev.teamarness.exhibits"]);
+        assert_eq!(guided, ["team.cloudless.exhibits"]);
     }
 
     #[test]

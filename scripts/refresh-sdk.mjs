@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const revision = "52a711d0f212c928fd0cbc9c25b97b4c3aaa8e77";
+const revision = "29d716cd6d406f0bedab35001f6b9d1473a3bf82";
 const source = resolve(process.argv[2] ?? "");
 const git = (...args) => execFileSync("git", ["-C", source, ...args], { encoding: "utf8" }).trim();
 if (git("rev-parse", "HEAD") !== revision || git("status", "--porcelain") !== "") {
@@ -17,13 +17,13 @@ const temporary = await mkdtemp(join(tmpdir(), "agent-sdk-refresh-"));
 try {
   const { createPackageProject } = await import(pathToFileURL(join(source, "scripts/create-package.mjs")));
   const generated = join(temporary, "generated");
-  await createPackageProject({ output: generated, identity: "dev.teamarness.agent", displayName: "Agent" });
-  for (const path of ["vendor/teamarness", "scripts/vendor-digest.mjs"]) {
+  await createPackageProject({ output: generated, identity: "team.cloudless.agent", displayName: "Agent" });
+  for (const path of ["vendor/cloudless", "scripts/vendor-digest.mjs"]) {
     await rm(join(root, path), { recursive: true, force: true });
     await cp(join(generated, path), join(root, path), { recursive: true });
   }
-  const provenance = JSON.parse(await readFile(join(generated, "teamarness-authoring.json"), "utf8"));
-  await writeFile(join(root, "teamarness-authoring.json"), `${JSON.stringify(provenance, null, 2)}\n`);
+  const provenance = JSON.parse(await readFile(join(generated, "cloudless-authoring.json"), "utf8"));
+  await writeFile(join(root, "cloudless-authoring.json"), `${JSON.stringify(provenance, null, 2)}\n`);
 } finally {
   await rm(temporary, { recursive: true, force: true });
 }

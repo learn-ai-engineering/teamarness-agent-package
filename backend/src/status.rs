@@ -6,8 +6,8 @@
 
 use std::sync::Mutex;
 
+use cloudless_package_sdk::capabilities::agent_binding::BoundAgent;
 use serde::Serialize;
-use teamarness_package_sdk::capabilities::agent_binding::BoundAgent;
 use tokio::sync::watch;
 
 /// The closed vocabulary in the UI contract's `status.state`.
@@ -164,7 +164,7 @@ impl StatusCell {
         });
     }
 
-    /// Records what `teamarness.agent-binding` currently answers.
+    /// Records what `cloudless.agent-binding` currently answers.
     pub fn set_agent(&self, agent: Option<BoundAgent>) {
         self.update(|inner| {
             if inner.agent != agent {

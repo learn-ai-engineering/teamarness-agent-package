@@ -51,7 +51,7 @@
     } }
   },
   "contracts": [{
-    "identity": "dev.teamarness.backlog", "major": 1, "minor": 1,
+    "identity": "team.cloudless.backlog", "major": 1, "minor": 1,
     "description": "The Workspace Backlog of Epics and Tickets. Agents and the local Person list Epics and Tickets, read a Ticket, create a Ticket in an existing Epic, and change a Ticket's title, body, status or priority against its version.",
     "ports": [
       { "name": "runtime.guide", "kind": "query", "description": "Read the Backlog guide: what Epics and Tickets are, the statuses and priorities, what you can and cannot change, how to save against a version, and the limits.",

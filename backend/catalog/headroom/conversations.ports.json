@@ -35,7 +35,7 @@
     } }
   },
   "contracts": [{
-    "identity": "dev.teamarness.conversations", "major": 1, "minor": 3,
+    "identity": "team.cloudless.conversations", "major": 1, "minor": 3,
     "description": "Conversations Messages posted by the local Installation Person or a locally bound Workspace Agent, bounded Channel and Message reads, and live Workspace projection invalidation.",
     "ports": [
       { "name": "runtime.guide", "kind": "query", "description": "Read bounded guidance for channel discovery, Message reads and posts, revision recovery, Host-derived authorship, errors and uncertain outcomes (1.3).",

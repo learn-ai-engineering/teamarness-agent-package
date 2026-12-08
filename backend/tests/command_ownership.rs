@@ -1,13 +1,13 @@
 //! Async external Host seam. Tests use the same owner/PortCaller adapter as production;
 //! the canonical SDK Harness pump cannot hold a capability and deliver concurrent UI results.
+use cloudless_agent_package::command_ownership::{
+    BINDING_BUSY, BINDING_UNCERTAIN, COMMAND_BUSY, IdentityWork, MAX_PENDING_COMMANDS, STALE_INTENT,
+};
+use cloudless_agent_package::tools::PortCaller;
+use cloudless_package_sdk::BackendError;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use teamarness_agent_package::command_ownership::{
-    BINDING_BUSY, BINDING_UNCERTAIN, COMMAND_BUSY, IdentityWork, MAX_PENDING_COMMANDS, STALE_INTENT,
-};
-use teamarness_agent_package::tools::PortCaller;
-use teamarness_package_sdk::BackendError;
 use tokio::sync::{mpsc, oneshot};
 
 #[derive(Clone)]
@@ -418,13 +418,13 @@ async fn overflow_refuses_before_enqueue_without_releasing_existing_owners() {
 
 #[tokio::test]
 async fn model_tool_command_owner_survives_real_turn_cancellation_and_outer_timeout() {
-    use teamarness_agent_package::catalog::{BundledCatalog, Catalog};
-    use teamarness_agent_package::tools::{PortTools, UsableContract};
-    use teamarness_agent_package::turn::{
+    use cloudless_agent_package::catalog::{BundledCatalog, Catalog};
+    use cloudless_agent_package::tools::{PortTools, UsableContract};
+    use cloudless_agent_package::turn::{
         self, Assistant, ChatMessage, Model, ModelFailure, ToolCall, ToolDefinition, Turn,
         TurnBounds, TurnOutcome,
     };
-    use teamarness_package_sdk::CancellationToken;
+    use cloudless_package_sdk::CancellationToken;
     struct ScriptedModel;
     impl Model for ScriptedModel {
         async fn respond(
@@ -448,7 +448,7 @@ async fn model_tool_command_owner_survives_real_turn_cancellation_and_outer_time
         let usable: Vec<UsableContract> = BundledCatalog::get()
             .contracts()
             .iter()
-            .filter(|c| c.identity == "dev.teamarness.exhibits")
+            .filter(|c| c.identity == "team.cloudless.exhibits")
             .map(UsableContract::from)
             .collect();
         let tools = PortTools::new(&usable, identity.intent(host.clone())).unwrap();

@@ -1,0 +1,17 @@
+{
+  "name": "@cloudless/package-ui-sdk",
+  "version": "0.2.0",
+  "private": true,
+  "license": "MIT OR Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "bin": {
+    "cloudless-contract-types": "./bin/contract-types.mjs"
+  },
+  "dependencies": {
+    "ajv": "6.15.0"
+  }
+}

@@ -14,7 +14,7 @@ import {
   type PanelLayoutState,
   type PackageUiView,
   type PackageUnmount,
-} from "@teamarness/package-ui-sdk";
+} from "@cloudless/package-ui-sdk";
 import type { Activity, AgentContract, Candidate, Chat, PackageView, Settings, Status, ViewState } from "./contract.generated";
 import { renderMarkdown } from "./markdown";
 
@@ -159,7 +159,7 @@ export function describeActivity(activity: readonly Activity[]): string {
   return `Used ${Array.from(groups, ([name, calls]) => `${packageName(name)}: ${calls.join(", ")}`).join("; ")}`;
 }
 
-/** The Package's own code, or the Teamarness description, as one display sentence. */
+/** The Package's own code, or the Cloudless description, as one display sentence. */
 function describeFailure(error: unknown): string {
   if (packageErrorCode(error) === "agent.binding_busy") {
     return "A command or binding change is still pending. Wait for it to settle, then choose the binding again.";
@@ -486,13 +486,13 @@ export function createAgentController(
 // ─── Styles ──────────────────────────────────────────────────────────────────
 
 const AGENT_CSS = `
-  :host { color: var(--teamarness-color-text); font-family: var(--teamarness-font-body); }
+  :host { color: var(--cloudless-color-text); font-family: var(--cloudless-font-body); }
   .agent-page { width: max(75%, min(100%, 40rem)); margin-inline: auto; }
   .agent-page > * + * { margin-top: 1.5rem; }
   /* The Shell sizes the settings frame to its About column, so the view fills it unpadded. */
   .agent-page[data-view="settings"] { width: 100%; padding: 0 0 clamp(1.25rem, 4vw, 3rem); }
   .agent-settings { display: grid; }
-  .agent-group { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr); gap: 1rem 3rem; padding-block: 2rem; border-top: 1px solid var(--teamarness-color-border); }
+  .agent-group { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2.2fr); gap: 1rem 3rem; padding-block: 2rem; border-top: 1px solid var(--cloudless-color-border); }
   .agent-group:first-child { border-top: 0; padding-top: .5rem; }
   .agent-group-title { margin: 0 0 .35rem; font-size: 1rem; font-weight: 600; }
   .agent-group-intro p { margin: 0; }
@@ -501,33 +501,33 @@ const AGENT_CSS = `
   .agent-group-body > button { align-self: flex-start; }
   @media (max-width: 52rem) { .agent-group { grid-template-columns: 1fr; gap: .75rem; } }
   .row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
-  textarea.teamarness-input { min-height: 6rem; resize: vertical; }
+  textarea.cloudless-input { min-height: 6rem; resize: vertical; }
   .agent-picker { position: relative; display: block; }
   .agent-picker-control { appearance: none; -webkit-appearance: none; min-height: 2.65rem; padding-right: 2.5rem; cursor: pointer; }
-  .agent-picker::after { content: ''; position: absolute; pointer-events: none; right: 1rem; top: 50%; width: .4rem; height: .4rem; border-right: 2px solid var(--teamarness-color-text-muted); border-bottom: 2px solid var(--teamarness-color-text-muted); transform: translateY(-75%) rotate(45deg); }
+  .agent-picker::after { content: ''; position: absolute; pointer-events: none; right: 1rem; top: 50%; width: .4rem; height: .4rem; border-right: 2px solid var(--cloudless-color-text-muted); border-bottom: 2px solid var(--cloudless-color-text-muted); transform: translateY(-75%) rotate(45deg); }
   .status { font-weight: 600; display: flex; align-items: center; gap: .55rem; }
-  .status::before { content: ''; flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--teamarness-color-text-muted); }
-  .status[data-state="error"] { color: var(--teamarness-color-danger, #b42318); }
-  .status[data-state="error"]::before { background: var(--teamarness-color-danger, #b42318); }
-  .status[data-state="ready"] { color: var(--teamarness-color-accent); }
-  .status[data-state="ready"]::before, .status[data-state="replying"]::before { background: var(--teamarness-color-accent); }
+  .status::before { content: ''; flex: none; width: .55rem; height: .55rem; border-radius: 50%; background: var(--cloudless-color-text-muted); }
+  .status[data-state="error"] { color: var(--cloudless-color-danger, #b42318); }
+  .status[data-state="error"]::before { background: var(--cloudless-color-danger, #b42318); }
+  .status[data-state="ready"] { color: var(--cloudless-color-accent); }
+  .status[data-state="ready"]::before, .status[data-state="replying"]::before { background: var(--cloudless-color-accent); }
   .message { min-height: 1.2em; margin: 0; }
   .message:empty { min-height: 0; }
-  .message[data-kind="error"] { color: var(--teamarness-color-danger, #b42318); }
-  .message[data-kind="notice"] { color: var(--teamarness-color-text-muted); }
+  .message[data-kind="error"] { color: var(--cloudless-color-danger, #b42318); }
+  .message[data-kind="notice"] { color: var(--cloudless-color-text-muted); }
   button:disabled { opacity: .5; cursor: default; }
   /* The chat fills the frame beside its right panel; only the transcript and the panel body scroll. */
   .agent-page[data-view="main"] { width: 100%; height: 100vh; padding: 0; display: flex; flex-direction: column; }
   .agent-page[data-view="main"] > * + * { margin-top: 0; }
   /* The Package page header, copied from Conversations: the title in one row with a separator below. */
-  .agent-page[data-view="main"] > .teamarness-page-header { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; border-bottom: 1px solid var(--teamarness-color-border); padding: .85rem 1.4rem; }
-  .agent-page[data-view="main"] > .teamarness-page-header > .teamarness-page-title { margin: 0; font-size: 1.4rem; }
+  .agent-page[data-view="main"] > .cloudless-page-header { display: flex; flex: none; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .35rem 1rem; border-bottom: 1px solid var(--cloudless-color-border); padding: .85rem 1.4rem; }
+  .agent-page[data-view="main"] > .cloudless-page-header > .cloudless-page-title { margin: 0; font-size: 1.4rem; }
   .agent-layout { flex: 1; min-height: 0; display: flex; }
-  .agent-layout .teamarness-panels__main { display: flex; overflow: hidden; }
+  .agent-layout .cloudless-panels__main { display: flex; overflow: hidden; }
   .agent-main { flex: 1; min-width: 0; min-height: 0; display: flex; }
   /* :not([hidden]) keeps the kit's collapse: a display rule of equal specificity adopted later would
      show the hidden body in the collapsed strip and push the strip's title to the bottom. */
-  .agent-layout .teamarness-panel-side__body:not([hidden]) { display: flex; flex-direction: column; overflow: auto; }
+  .agent-layout .cloudless-panel-side__body:not([hidden]) { display: flex; flex-direction: column; overflow: auto; }
   .agent-side { display: flex; flex-direction: column; }
   .agent-side .agent-group { grid-template-columns: minmax(0, 1fr); gap: .6rem; padding: 1rem .9rem; }
   .agent-side .agent-group:first-child { padding-top: .75rem; }
@@ -537,10 +537,10 @@ const AGENT_CSS = `
   /* The Message label's information control, copied from the Conversations Agent attribution. */
   .chat-label-row { display: flex; align-items: center; gap: .25rem; }
   .chat-hint { position: relative; display: inline-flex; flex: none; }
-  .chat-hint-info { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: .2rem; border: 0; border-radius: 50%; background: transparent; color: var(--teamarness-color-text-muted); cursor: help; }
-  .chat-hint-info:hover, .chat-hint-info:focus-visible { color: var(--teamarness-color-text); }
+  .chat-hint-info { display: inline-flex; align-items: center; justify-content: center; width: 1.5rem; height: 1.5rem; padding: .2rem; border: 0; border-radius: 50%; background: transparent; color: var(--cloudless-color-text-muted); cursor: help; }
+  .chat-hint-info:hover, .chat-hint-info:focus-visible { color: var(--cloudless-color-text); }
   .chat-hint-info svg { width: 1rem; height: 1rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
-  .chat-hint-tooltip { position: absolute; z-index: 3; bottom: 100%; left: 0; width: max-content; max-width: 18rem; padding: .45rem .65rem; border: 1px solid var(--teamarness-color-border); border-radius: var(--teamarness-radius-control); background: var(--teamarness-color-panel); color: var(--teamarness-color-text); box-shadow: 0 .2rem .6rem #0002; font-size: .78rem; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
+  .chat-hint-tooltip { position: absolute; z-index: 3; bottom: 100%; left: 0; width: max-content; max-width: 18rem; padding: .45rem .65rem; border: 1px solid var(--cloudless-color-border); border-radius: var(--cloudless-radius-control); background: var(--cloudless-color-panel); color: var(--cloudless-color-text); box-shadow: 0 .2rem .6rem #0002; font-size: .78rem; font-weight: 400; line-height: 1.4; overflow-wrap: anywhere; }
   .chat-hint-tooltip[hidden] { display: none; }
   /* The chat body is centred at about 72% of the main view, never narrower than a usable column;
      below the kit's overlay width (760px) it takes the whole main view. */
@@ -550,40 +550,40 @@ const AGENT_CSS = `
   .chat-log:empty { display: none; }
   .chat-form { margin-top: auto; }
   .chat-entry { max-width: 100%; }
-  .chat-entry[data-role="user"] { align-self: flex-end; max-width: 75%; padding: .6rem .85rem; border-radius: var(--teamarness-radius-panel); background: var(--teamarness-color-panel); }
+  .chat-entry[data-role="user"] { align-self: flex-end; max-width: 75%; padding: .6rem .85rem; border-radius: var(--cloudless-radius-panel); background: var(--cloudless-color-panel); }
   .chat-entry[data-role="assistant"] { align-self: stretch; }
-  .chat-author { display: block; font-size: .8em; font-weight: 600; color: var(--teamarness-color-text-muted); margin-bottom: .2rem; }
+  .chat-author { display: block; font-size: .8em; font-weight: 600; color: var(--cloudless-color-text-muted); margin-bottom: .2rem; }
   .chat-content { margin: 0; overflow-wrap: anywhere; }
   .chat-content > :first-child { margin-top: 0; }
   .chat-content > :last-child { margin-bottom: 0; }
   /* Copied from the Conversations Package's Message Markdown styles. */
   .message-markdown { line-height: 1.55; overflow-wrap: anywhere; }
   .message-markdown p { margin: .15rem 0 .4rem; }
-  .message-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; background: var(--teamarness-color-panel); }
+  .message-markdown pre { max-width: 100%; overflow: auto; padding: .6rem; background: var(--cloudless-color-panel); }
   .message-markdown code { font-family: ui-monospace, monospace; }
-  .message-markdown a { color: var(--teamarness-color-accent); }
+  .message-markdown a { color: var(--cloudless-color-accent); }
   .message-markdown table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: .3rem 0 .5rem; }
-  .message-markdown th, .message-markdown td { border: 1px solid var(--teamarness-color-border); padding: .25rem .5rem; text-align: left; vertical-align: top; }
-  .message-markdown th { background: var(--teamarness-color-panel); font-weight: 600; }
-  .chat-activity { margin: .35rem 0 0; font-size: .8em; color: var(--teamarness-color-text-muted); overflow-wrap: anywhere; }
-  .chat-empty { color: var(--teamarness-color-text-muted); }
+  .message-markdown th, .message-markdown td { border: 1px solid var(--cloudless-color-border); padding: .25rem .5rem; text-align: left; vertical-align: top; }
+  .message-markdown th { background: var(--cloudless-color-panel); font-weight: 600; }
+  .chat-activity { margin: .35rem 0 0; font-size: .8em; color: var(--cloudless-color-text-muted); overflow-wrap: anywhere; }
+  .chat-empty { color: var(--cloudless-color-text-muted); }
   textarea.chat-input { min-height: 4.5rem; }
   .package-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
   .package-list:empty { display: none; }
-  .package-row { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; padding-block: .85rem; border-top: 1px solid var(--teamarness-color-border); }
+  .package-row { display: flex; gap: 1rem; align-items: flex-start; justify-content: space-between; padding-block: .85rem; border-top: 1px solid var(--cloudless-color-border); }
   .package-row:first-child { border-top: 0; padding-top: 0; }
   .package-text { min-width: 0; display: flex; flex-direction: column; gap: .2rem; }
   .package-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: .5rem; }
   .package-name { font-weight: 600; }
-  .package-unavailable { font-size: .8em; font-weight: 600; color: var(--teamarness-color-text-muted); }
-  .package-description { margin: 0; color: var(--teamarness-color-text-muted); overflow-wrap: anywhere; }
-  .package-switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 2.5rem; height: 1.4rem; margin: .1rem 0 0; border-radius: 999px; background: var(--teamarness-color-border); cursor: pointer; transition: background .15s; }
-  .package-switch::before { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--teamarness-color-background); transition: transform .15s; }
-  .package-switch:checked { background: var(--teamarness-color-accent); }
+  .package-unavailable { font-size: .8em; font-weight: 600; color: var(--cloudless-color-text-muted); }
+  .package-description { margin: 0; color: var(--cloudless-color-text-muted); overflow-wrap: anywhere; }
+  .package-switch { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 2.5rem; height: 1.4rem; margin: .1rem 0 0; border-radius: 999px; background: var(--cloudless-color-border); cursor: pointer; transition: background .15s; }
+  .package-switch::before { content: ''; position: absolute; top: .2rem; left: .2rem; width: 1rem; height: 1rem; border-radius: 50%; background: var(--cloudless-color-background); transition: transform .15s; }
+  .package-switch:checked { background: var(--cloudless-color-accent); }
   .package-switch:checked::before { transform: translateX(1.1rem); }
-  .package-switch:focus-visible { outline: 2px solid var(--teamarness-color-focus); outline-offset: 2px; }
+  .package-switch:focus-visible { outline: 2px solid var(--cloudless-color-focus); outline-offset: 2px; }
   .package-switch:disabled { opacity: .5; cursor: default; }
-  .packages-empty { margin: 0; color: var(--teamarness-color-text-muted); }
+  .packages-empty { margin: 0; color: var(--cloudless-color-text-muted); }
 `;
 
 // ─── Mount ───────────────────────────────────────────────────────────────────
@@ -591,7 +591,7 @@ const AGENT_CSS = `
 function button(text: string, action: string, variant: "primary" | "secondary"): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
-  element.className = `teamarness-control teamarness-control--${variant}`;
+  element.className = `cloudless-control cloudless-control--${variant}`;
   element.dataset.action = action;
   element.textContent = text;
   return element;
@@ -599,13 +599,13 @@ function button(text: string, action: string, variant: "primary" | "secondary"):
 
 function field(labelText: string, control: HTMLElement, help?: string): HTMLLabelElement {
   const label = document.createElement("label");
-  label.className = "teamarness-field";
+  label.className = "cloudless-field";
   const caption = document.createElement("span");
   caption.textContent = labelText;
   label.append(caption, control);
   if (help) {
     const hint = document.createElement("span");
-    hint.className = "teamarness-help";
+    hint.className = "cloudless-help";
     hint.textContent = help;
     label.append(hint);
   }
@@ -624,7 +624,7 @@ let hintSequence = 0;
 function hintedField(labelText: string, control: HTMLInputElement | HTMLTextAreaElement, infoLabel: string, hintText: string): HTMLElement {
   const id = `agent-hint-${++hintSequence}`;
   const field = document.createElement("div");
-  field.className = "teamarness-field";
+  field.className = "cloudless-field";
   const labelRow = document.createElement("div");
   labelRow.className = "chat-label-row";
   const label = document.createElement("label");
@@ -687,7 +687,7 @@ function group(titleText: string, description: string | null, ...body: HTMLEleme
   intro.append(heading);
   if (description) {
     const help = document.createElement("p");
-    help.className = "teamarness-help";
+    help.className = "cloudless-help";
     help.textContent = description;
     intro.append(help);
   }
@@ -700,7 +700,7 @@ function group(titleText: string, description: string | null, ...body: HTMLEleme
 
 function input(name: string, type: string, placeholder?: string): HTMLInputElement {
   const element = document.createElement("input");
-  element.className = "teamarness-input";
+  element.className = "cloudless-input";
   element.name = name;
   element.type = type;
   if (placeholder) element.placeholder = placeholder;
@@ -732,7 +732,7 @@ export async function mount(context: PackageMountContext): Promise<PackageUnmoun
   }
 
   const page = document.createElement("article");
-  page.className = "teamarness-page agent-page";
+  page.className = "cloudless-page agent-page";
   // The chat fills the pane so only its transcript scrolls; configuration scrolls as a page.
   page.dataset.view = context.view;
   const view = context.view === "settings" ? configurationView(context) : chatView(context);
@@ -762,9 +762,9 @@ export async function mount(context: PackageMountContext): Promise<PackageUnmoun
 
 function pageHeader(context: PackageMountContext): HTMLElement {
   const header = document.createElement("header");
-  header.className = "teamarness-page-header";
+  header.className = "cloudless-page-header";
   const title = document.createElement("h1");
-  title.className = "teamarness-page-title";
+  title.className = "cloudless-page-title";
   title.textContent = context.package.displayName;
   header.append(title);
   return header;
@@ -916,7 +916,7 @@ function configurationView(context: PackageMountContext): AgentView {
 
   // Agent picker
   const picker = document.createElement("select");
-  picker.className = "teamarness-input agent-picker-control";
+  picker.className = "cloudless-input agent-picker-control";
   picker.name = "agent";
   const pickerControl = document.createElement("span");
   pickerControl.className = "agent-picker";
@@ -934,7 +934,7 @@ function configurationView(context: PackageMountContext): AgentView {
   const endpointInput = input("endpointBaseUrl", "url", "https://openrouter.ai/api/v1");
   const modelInput = input("model", "text", "deepseek/deepseek-chat");
   const promptInput = document.createElement("textarea");
-  promptInput.className = "teamarness-input";
+  promptInput.className = "cloudless-input";
   promptInput.name = "systemPrompt";
   const contextInput = input("contextMessages", "number");
   contextInput.min = "0";
@@ -1065,7 +1065,7 @@ function modelGroup(context: PackageMountContext): Readonly<{ section: HTMLEleme
   const summary = document.createElement("p");
   summary.dataset.role = "model-summary";
   const keyLine = document.createElement("p");
-  keyLine.className = "teamarness-help";
+  keyLine.className = "cloudless-help";
   keyLine.dataset.role = "model-key";
   const body: HTMLElement[] = [summary, keyLine];
   const navigation = context.navigation;
@@ -1111,10 +1111,10 @@ function chatView(context: PackageMountContext): AgentView {
   chatFailedActivity.dataset.role = "chat-failed-activity";
   chatFailedActivity.hidden = true;
   const chatForm = document.createElement("form");
-  chatForm.className = "teamarness-stack chat-form";
+  chatForm.className = "cloudless-stack chat-form";
   chatForm.noValidate = true;
   const chatInput = document.createElement("textarea");
-  chatInput.className = "teamarness-input chat-input";
+  chatInput.className = "cloudless-input chat-input";
   chatInput.name = "chatMessage";
   chatInput.maxLength = 8192;
   const chatRow = document.createElement("div");

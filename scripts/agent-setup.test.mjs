@@ -9,22 +9,22 @@ import { fileURLToPath } from "node:url";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const setup = join(root, "headless/agent-setup");
-const fakeHost = join(root, "scripts/fixtures/fake-teamarness-headless");
+const fakeHost = join(root, "scripts/fixtures/fake-cloudless-headless");
 const WORKSPACE = "aad43be122caa818738f763c373ba820";
 const KEY = "sk-or-test-SECRET-4f9c1e";
 const MUTATIONS = ["packages install", "agent add", "agent.settings.set", "agent.key.set", "agent.binding.set", "agent.packages.set"];
 
 const offered = () => [
-  { available: true, contract: "dev.teamarness.backlog", enabled: false, enabledMajor: null, major: 1, name: "Backlog" },
-  { available: true, contract: "dev.teamarness.conversations", enabled: false, enabledMajor: null, major: 1, name: "Conversations" },
-  { available: true, contract: "dev.teamarness.documents", enabled: false, enabledMajor: null, major: 1, name: "Documents" },
-  { available: true, contract: "dev.teamarness.exhibits", enabled: false, enabledMajor: null, major: 1, name: "Exhibits" },
+  { available: true, contract: "team.cloudless.backlog", enabled: false, enabledMajor: null, major: 1, name: "Backlog" },
+  { available: true, contract: "team.cloudless.conversations", enabled: false, enabledMajor: null, major: 1, name: "Conversations" },
+  { available: true, contract: "team.cloudless.documents", enabled: false, enabledMajor: null, major: 1, name: "Documents" },
+  { available: true, contract: "team.cloudless.exhibits", enabled: false, enabledMajor: null, major: 1, name: "Exhibits" },
 ];
 
 async function fixture({ state = {}, answers = {}, key = KEY, keyMode = 0o600 } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "agent-setup-test-"));
   const dataDir = join(dir, "data");
-  const packageDir = join(dir, "packages/dev.teamarness.agent");
+  const packageDir = join(dir, "packages/team.cloudless.agent");
   await mkdir(packageDir, { recursive: true });
   const keyFile = join(dir, "api-key");
   if (key !== null) {
@@ -46,7 +46,7 @@ async function fixture({ state = {}, answers = {}, key = KEY, keyMode = 0o600 } 
     .map(([name, value]) => `${name} = ${JSON.stringify(value)}`)
     .join("\n");
   const model = answers.model ?? `endpoint_base_url = "https://openrouter.ai/api/v1"\nmodel = "z-ai/glm-5.3-flash"\nsystem_prompt = "Be brief."\ncontext_messages = 20`;
-  const packages = answers.packages ?? `enable = ["dev.teamarness.conversations", "dev.teamarness.documents"]`;
+  const packages = answers.packages ?? `enable = ["team.cloudless.conversations", "team.cloudless.documents"]`;
   const answersFile = join(dir, "answers.toml");
   const extra = answers.extra ?? "";
   await writeFile(answersFile, `${toml.replace(/^(model|packages|extra) = .*$/gm, "")}\n${extra}\n[model]\n${model}\n\n[packages]\n${packages}\n`);
@@ -90,14 +90,14 @@ test("a fresh install converges to a ready Agent and deletes the key file", asyn
   assert.match(result.stdout, /^changed: settings \(/m);
   assert.match(result.stdout, /^changed: api key \(key file .* deleted\)$/m);
   assert.match(result.stdout, /^changed: binding to Factory$/m);
-  assert.match(result.stdout, /^changed: package dev\.teamarness\.conversations enabled at major 1$/m);
-  assert.match(result.stdout, /^changed: package dev\.teamarness\.documents enabled at major 1$/m);
+  assert.match(result.stdout, /^changed: package team\.cloudless\.conversations enabled at major 1$/m);
+  assert.match(result.stdout, /^changed: package team\.cloudless\.documents enabled at major 1$/m);
   assert.match(result.stdout, /^ready: agent Factory in Workspace /m);
   assert.match(result.stdout, /^summary: 7 changed, 1 unchanged$/m);
   const after = await state(f);
   assert.equal(after.key, KEY);
   assert.equal(after.settings.model, "z-ai/glm-5.3-flash");
-  assert.equal(after.packages.find((p) => p.contract === "dev.teamarness.exhibits").enabled, false);
+  assert.equal(after.packages.find((p) => p.contract === "team.cloudless.exhibits").enabled, false);
   assert.equal(existsSync(f.keyFile), false);
 });
 
@@ -225,10 +225,10 @@ test("a different bound Agent stops setup with the unbind command", async () => 
 });
 
 test("a registration from another directory stops setup", async () => {
-  const f = await fixture({ state: { registrations: [{ directory: "/elsewhere/dev.teamarness.agent" }] } });
+  const f = await fixture({ state: { registrations: [{ directory: "/elsewhere/team.cloudless.agent" }] } });
   const result = run(f);
   assert.equal(result.code, 1);
-  assert.match(result.stdout, /^stopped: the Agent Package is registered from \/elsewhere\/dev\.teamarness\.agent, not /m);
+  assert.match(result.stdout, /^stopped: the Agent Package is registered from \/elsewhere\/team\.cloudless\.agent, not /m);
   assert.deepEqual(await mutations(f), []);
 });
 
@@ -280,8 +280,8 @@ test("--print-template writes a valid, private template and never overwrites", a
   assert.equal((await stat(path)).mode & 0o777, 0o600);
   const template = await readFile(path, "utf8");
   assert.match(template, /^accept_native_code_risks = false$/m);
-  assert.match(template, /^host_app = "~\/\.local\/lib\/teamarness-headless\/teamarness-headless"$/m);
-  assert.match(template, /^host_data_dir = "~\/\.local\/share\/teamarness-headless"$/m);
+  assert.match(template, /^host_app = "~\/\.local\/lib\/cloudless-headless\/cloudless-headless"$/m);
+  assert.match(template, /^host_data_dir = "~\/\.local\/share\/cloudless-headless"$/m);
   const parsed = spawnSync("python3", ["-I", "-c", "import sys,tomllib,json;print(json.dumps(tomllib.load(open(sys.argv[1],'rb'))))", path], { encoding: "utf8" });
   assert.equal(parsed.status, 0, parsed.stderr);
   assert.deepEqual(Object.keys(JSON.parse(parsed.stdout)).sort(), [
@@ -293,7 +293,7 @@ test("--print-template writes a valid, private template and never overwrites", a
   assert.equal(await readFile(path, "utf8"), template);
 
   assert.deepEqual(JSON.parse(parsed.stdout).packages.enable, [
-    "dev.teamarness.backlog", "dev.teamarness.conversations", "dev.teamarness.documents", "dev.teamarness.exhibits",
+    "team.cloudless.backlog", "team.cloudless.conversations", "team.cloudless.documents", "team.cloudless.exhibits",
   ]);
   assert.match(template, /^# Remove the Packages this Agent should not access\.$/m);
 
@@ -311,7 +311,7 @@ test("an unfilled template is refused with exit 2", async () => {
 });
 
 test("the template's full Package list enables every offered Package", async () => {
-  const f = await fixture({ answers: { packages: `enable = [\n  "dev.teamarness.backlog",\n  "dev.teamarness.conversations",\n  "dev.teamarness.documents",\n  "dev.teamarness.exhibits",\n]` } });
+  const f = await fixture({ answers: { packages: `enable = [\n  "team.cloudless.backlog",\n  "team.cloudless.conversations",\n  "team.cloudless.documents",\n  "team.cloudless.exhibits",\n]` } });
   const result = run(f);
   assert.equal(result.code, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /^summary: 9 changed, 1 unchanged$/m);
@@ -319,15 +319,15 @@ test("the template's full Package list enables every offered Package", async () 
 });
 
 test("a listed Package that is missing or unavailable stops before any Package is enabled", async () => {
-  const packages = offered().filter((p) => p.contract !== "dev.teamarness.backlog");
-  packages.find((p) => p.contract === "dev.teamarness.exhibits").available = false;
+  const packages = offered().filter((p) => p.contract !== "team.cloudless.backlog");
+  packages.find((p) => p.contract === "team.cloudless.exhibits").available = false;
   const f = await fixture({
     state: { packages },
-    answers: { packages: `enable = ["dev.teamarness.conversations", "dev.teamarness.backlog", "dev.teamarness.exhibits"]` },
+    answers: { packages: `enable = ["team.cloudless.conversations", "team.cloudless.backlog", "team.cloudless.exhibits"]` },
   });
   const result = run(f);
   assert.equal(result.code, 1, result.stdout);
-  assert.match(result.stdout, /^stopped: packages \(not installed in this Workspace: dev\.teamarness\.backlog; installed but not available now: dev\.teamarness\.exhibits\)\. No Package was changed\. Remove them from \[packages\] enable, or install them, then rerun setup\. Inspect with: .*agent\.packages\.get/m);
+  assert.match(result.stdout, /^stopped: packages \(not installed in this Workspace: team\.cloudless\.backlog; installed but not available now: team\.cloudless\.exhibits\)\. No Package was changed\. Remove them from \[packages\] enable, or install them, then rerun setup\. Inspect with: .*agent\.packages\.get/m);
   assert.match(result.stdout, /^summary: \d+ changed, \d+ unchanged, stopped$/m);
   assert.doesNotMatch(result.stdout, /^ready:/m);
   assert.ok(!(await mutations(f)).includes("agent.packages.set"));
@@ -335,21 +335,21 @@ test("a listed Package that is missing or unavailable stops before any Package i
 });
 
 test("the enable list is authoritative: a removed Package is turned off, and a rerun changes nothing", async () => {
-  const all = `enable = ["dev.teamarness.backlog", "dev.teamarness.conversations", "dev.teamarness.documents", "dev.teamarness.exhibits"]`;
+  const all = `enable = ["team.cloudless.backlog", "team.cloudless.conversations", "team.cloudless.documents", "team.cloudless.exhibits"]`;
   const f = await fixture({ answers: { packages: all } });
   assert.equal(run(f).code, 0);
   const answers = await readFile(f.answersFile, "utf8");
-  await writeFile(f.answersFile, answers.replace(all, `enable = ["dev.teamarness.conversations", "dev.teamarness.documents"]`));
+  await writeFile(f.answersFile, answers.replace(all, `enable = ["team.cloudless.conversations", "team.cloudless.documents"]`));
   const before = (await calls(f)).length;
   const removed = run(f);
   assert.equal(removed.code, 0, removed.stdout + removed.stderr);
-  assert.match(removed.stdout, /^changed: package dev\.teamarness\.backlog turned off \(not listed\)$/m);
-  assert.match(removed.stdout, /^changed: package dev\.teamarness\.exhibits turned off \(not listed\)$/m);
+  assert.match(removed.stdout, /^changed: package team\.cloudless\.backlog turned off \(not listed\)$/m);
+  assert.match(removed.stdout, /^changed: package team\.cloudless\.exhibits turned off \(not listed\)$/m);
   assert.match(removed.stdout, /^summary: 2 changed, \d+ unchanged$/m);
   const sets = (await calls(f)).slice(before).filter((argv) => nameOf(argv) === "agent.packages.set");
   assert.equal(sets.length, 2);
   const enabled = (await state(f)).packages.filter((p) => p.enabled).map((p) => p.contract).sort();
-  assert.deepEqual(enabled, ["dev.teamarness.conversations", "dev.teamarness.documents"]);
+  assert.deepEqual(enabled, ["team.cloudless.conversations", "team.cloudless.documents"]);
   const again = run(f);
   assert.equal(again.code, 0);
   assert.match(again.stdout, /^summary: 0 changed, \d+ unchanged$/m);
@@ -358,12 +358,12 @@ test("the enable list is authoritative: a removed Package is turned off, and a r
 
 test("a Package enabled elsewhere is turned off, and a typo in the list changes nothing", async () => {
   const packages = offered();
-  packages.find((p) => p.contract === "dev.teamarness.exhibits").enabled = true;
-  packages.find((p) => p.contract === "dev.teamarness.exhibits").enabledMajor = 1;
-  const f = await fixture({ state: { packages }, answers: { packages: `enable = ["dev.teamarness.conversation"]` } });
+  packages.find((p) => p.contract === "team.cloudless.exhibits").enabled = true;
+  packages.find((p) => p.contract === "team.cloudless.exhibits").enabledMajor = 1;
+  const f = await fixture({ state: { packages }, answers: { packages: `enable = ["team.cloudless.conversation"]` } });
   const typo = run(f);
   assert.equal(typo.code, 1);
-  assert.match(typo.stdout, /not installed in this Workspace: dev\.teamarness\.conversation\)\. No Package was changed\./);
+  assert.match(typo.stdout, /not installed in this Workspace: team\.cloudless\.conversation\)\. No Package was changed\./);
   assert.ok(!(await mutations(f)).includes("agent.packages.set"));
-  assert.equal((await state(f)).packages.find((p) => p.contract === "dev.teamarness.exhibits").enabled, true);
+  assert.equal((await state(f)).packages.find((p) => p.contract === "team.cloudless.exhibits").enabled, true);
 });

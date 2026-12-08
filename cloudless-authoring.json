@@ -1,0 +1,16 @@
+{
+  "templateVersion": 2,
+  "packageProcessProtocol": "1.1",
+  "uiHostVersion": 4,
+  "sdkSource": "vendored-from-cloudless-checkout",
+  "sdkUpgrade": "unsupported-in-place",
+  "sdkRevision": "29d716cd6d406f0bedab35001f6b9d1473a3bf82",
+  "sdkRevisionDirty": false,
+  "vendorDigests": {
+    "package-contract": "sha256:e2d3522835fecd354bcd68bbbac60e78d724b664ef655111768ec54048dadc1f",
+    "package-protocol": "sha256:27b1da34386d9333498a3ce1509a7ad88e371dac5189ce1b07b3257b2108e710",
+    "package-sdk": "sha256:ae060a9c8bd86ecdd1aaad142cf4ddc7c61cf63ee6e9ac7abc23e2e9f5071875",
+    "package-ui-sdk": "sha256:8e39a516ca7971dec00d268d0a6a2b56e7fd22e1041d2aa3d228bf214e1609b2"
+  },
+  "requestNamespace": "agent"
+}

@@ -49,8 +49,8 @@ const headroomRecorded = Object.fromEntries(
 const headroomMatched = await verify("headroom catalog", headroomDirectory, headroomRecorded);
 
 if (bundledMatched && headroomMatched) {
-  process.stdout.write(`bundled catalog matches provenance (${bundled.teamarnessRevision})\n`);
-  const revisions = [...new Set(Object.values(headroomFiles).map((entry) => entry.teamarnessRevision))];
+  process.stdout.write(`bundled catalog matches provenance (${bundled.cloudlessRevision})\n`);
+  const revisions = [...new Set(Object.values(headroomFiles).map((entry) => entry.cloudlessRevision))];
   process.stdout.write(`headroom catalog matches provenance (${revisions.join(", ")})\n`);
 } else {
   process.stderr.write("A catalog file was edited. Refresh it with scripts/refresh-catalog.mjs.\n");

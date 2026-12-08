@@ -1,4 +1,4 @@
-// Generated from ui-contract.json by teamarness-contract-types. Do not edit.
+// Generated from ui-contract.json by cloudless-contract-types. Do not edit.
 
 export type Activity = {
   readonly "code"?: string;

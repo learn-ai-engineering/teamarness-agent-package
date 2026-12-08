@@ -77,7 +77,7 @@ test("refuses every other argument shape as a usage error", () => {
 });
 
 test("the source manifest declares one placeholder Backend per supported target", async () => {
-  const manifest = JSON.parse(await readFile(new URL("../teamarness.package.json", import.meta.url), "utf8"));
+  const manifest = JSON.parse(await readFile(new URL("../cloudless.package.json", import.meta.url), "utf8"));
   assert.deepEqual(manifest.backends.map((artifact) => artifact.target), [...supportedTargets]);
   for (const artifact of manifest.backends) {
     assert.ok(artifact.path.endsWith(`-${artifact.target}`), artifact.path);
@@ -99,7 +99,7 @@ test("an unsupported requested target names this machine's target", () => {
 });
 
 test("reads the host triple from $RUSTC run in the given directory", async () => {
-  const root = await mkdtemp(join(tmpdir(), "teamarness-native-test-"));
+  const root = await mkdtemp(join(tmpdir(), "cloudless-native-test-"));
   try {
     const stub = join(root, "fake-rustc");
     // The stub answers with the triple stored in its working directory, so the result proves both

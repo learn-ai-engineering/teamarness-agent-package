@@ -1,5 +1,5 @@
 //! The reply harness through the SDK harness: a scripted Conversations Provider behind
-//! `teamarness.package-ports`, a scripted roster, and a stub OpenAI-compatible endpoint on
+//! `cloudless.package-ports`, a scripted roster, and a stub OpenAI-compatible endpoint on
 //! loopback. Nothing off this machine is contacted.
 
 mod support;
@@ -9,10 +9,10 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use cloudless_agent_package::router;
+use cloudless_package_sdk::BackendError;
+use cloudless_package_sdk::testing::{Harness, HarnessBuilder, ScriptedCapability};
 use serde_json::{Value, json};
-use teamarness_agent_package::router;
-use teamarness_package_sdk::BackendError;
-use teamarness_package_sdk::testing::{Harness, HarnessBuilder, ScriptedCapability};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
@@ -31,10 +31,10 @@ const GENERAL: &str = "00000000000000000000000000000000";
 const SIDE: &str = "10000000000000000000000000000001";
 const SECRET: &str = "sk-or-v1-SENTINEL-NEVER-SHOWN-0123456789";
 const DEADLINE: Duration = Duration::from_secs(15);
-const EXHIBITS: &str = "dev.teamarness.exhibits";
-const DOCUMENTS: &str = "dev.teamarness.documents";
+const EXHIBITS: &str = "team.cloudless.exhibits";
+const DOCUMENTS: &str = "team.cloudless.documents";
 const PLAN_DOC: &str = "d0c0000000000000000000000000000000000000000000000000000000000001";
-const COMMENTS_KEY: &str = "dev.teamarness.documents#comments";
+const COMMENTS_KEY: &str = "team.cloudless.documents#comments";
 
 fn empty() -> Value {
     json!({})
@@ -228,7 +228,7 @@ fn text_with_tool_calls(text: &str, tool_calls: &Value) -> Behaviour {
 }
 
 // ------------------------------------------------------------------
-// Scripted Conversations Provider behind teamarness.package-ports
+// Scripted Conversations Provider behind cloudless.package-ports
 // ------------------------------------------------------------------
 
 #[derive(Clone, Debug)]
@@ -626,7 +626,7 @@ impl FakeConversations {
                     empty(),
                 ));
             }
-            assert_eq!(payload["contract"], "dev.teamarness.conversations");
+            assert_eq!(payload["contract"], "team.cloudless.conversations");
             let request = &payload["request"];
             let port = payload["port"].as_str().unwrap_or_default();
             {
@@ -855,13 +855,13 @@ async fn start(directory: &Path, roster: &Roster, conversations: &FakeConversati
     let ports = conversations.capability();
     let principals = roster.principals_capability();
     let harness = HarnessBuilder::new(router().into_backend())
-        .package_identity("dev.teamarness.agent")
+        .package_identity("team.cloudless.agent")
         .workspace(WORKSPACE, "Harness Workspace")
         .data_directory(directory)
-        .capability("teamarness.workspace-context", ScriptedCapability::new())
-        .capability("teamarness.principals", principals.clone())
-        .capability("teamarness.agent-binding", roster.binding_capability())
-        .capability("teamarness.package-ports", ports.clone())
+        .capability("cloudless.workspace-context", ScriptedCapability::new())
+        .capability("cloudless.principals", principals.clone())
+        .capability("cloudless.agent-binding", roster.binding_capability())
+        .capability("cloudless.package-ports", ports.clone())
         .start()
         .await;
     Fixture {
@@ -2289,7 +2289,7 @@ async fn chat_uses_an_enabled_package_and_records_activity() {
     assert!(!tools.contains(&"conversations__message_post".to_owned()));
     let system = requests[0].body["messages"][0]["content"].as_str().unwrap();
     assert!(system.contains("`exhibits__runtime_guide`"), "{system}");
-    assert!(system.contains("- teamarness-packages: "), "{system}");
+    assert!(system.contains("- cloudless-packages: "), "{system}");
     // The second model request carries the call and its result.
     let messages = requests[1].body["messages"].as_array().unwrap();
     assert_eq!(messages.len(), 4, "{messages:?}");
@@ -2634,7 +2634,7 @@ async fn turn_limit_ends_reply_with_status_code_and_no_post() {
     wait_until("the first pass", || page_calls(ports, GENERAL) >= 1).await;
 
     // One call more than the per-turn tool-call budget, in one answer.
-    let calls = (0..=teamarness_agent_package::turn::TurnBounds::PRODUCTION.tool_calls)
+    let calls = (0..=cloudless_agent_package::turn::TurnBounds::PRODUCTION.tool_calls)
         .map(|index| call(&format!("call-{index}"), "exhibits__exhibit_list", "{}"))
         .collect();
     stub.push(Behaviour::ToolCalls(calls));
@@ -2978,7 +2978,7 @@ async fn host_unknown_metadata_becomes_a_major_pinned_tool_with_complete_schema_
     assert_eq!(chunks[0].payload["offset"], 0);
     assert!(chunks.iter().all(|call| call.payload["access"] == "agent"));
     let manifest: Value =
-        serde_json::from_str(include_str!("../../teamarness.package.json")).unwrap();
+        serde_json::from_str(include_str!("../../cloudless.package.json")).unwrap();
     assert!(manifest.get("consumedPorts").is_none());
     assert!(conversations.posts().is_empty());
     fixture.harness.shutdown().await.unwrap();

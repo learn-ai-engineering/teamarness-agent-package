@@ -8,8 +8,8 @@ use std::fs::{self, OpenOptions};
 use std::io;
 use std::path::{Path, PathBuf};
 
+use cloudless_package_sdk::storage::{JsonDocumentStore, StorageError, write_atomic};
 use serde::{Deserialize, Serialize};
-use teamarness_package_sdk::storage::{JsonDocumentStore, StorageError, write_atomic};
 
 const SETTINGS_FILE: &str = "settings.json";
 const KEY_FILE: &str = "api-key";

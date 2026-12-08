@@ -6,13 +6,13 @@ mod support;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use serde_json::{Value, json};
-use teamarness_agent_package::router;
-use teamarness_package_sdk::BackendError;
-use teamarness_package_sdk::testing::{
+use cloudless_agent_package::router;
+use cloudless_package_sdk::BackendError;
+use cloudless_package_sdk::testing::{
     Harness, HarnessBuilder, HarnessSubscription, ScriptedCapability,
     assert_router_matches_contract,
 };
+use serde_json::{Value, json};
 
 const AGENT_ID: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const AGENT_KEY: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -182,13 +182,13 @@ async fn start_with_ports(
 ) -> Fixture {
     let binding_capability = bindings.capability();
     let harness = HarnessBuilder::new(router().into_backend())
-        .package_identity("dev.teamarness.agent")
+        .package_identity("team.cloudless.agent")
         .workspace(WORKSPACE, "Harness Workspace")
         .data_directory(directory)
-        .capability("teamarness.workspace-context", ScriptedCapability::new())
-        .capability("teamarness.principals", principals.clone())
-        .capability("teamarness.agent-binding", binding_capability.clone())
-        .capability("teamarness.package-ports", ports)
+        .capability("cloudless.workspace-context", ScriptedCapability::new())
+        .capability("cloudless.principals", principals.clone())
+        .capability("cloudless.agent-binding", binding_capability.clone())
+        .capability("cloudless.package-ports", ports)
         .start()
         .await;
     Fixture {
@@ -254,7 +254,7 @@ fn chat_activity_bound_matches_the_contract() {
     ] {
         assert_eq!(
             activity["maxItems"],
-            json!(teamarness_agent_package::chat::MAX_ACTIVITY)
+            json!(cloudless_agent_package::chat::MAX_ACTIVITY)
         );
         assert_eq!(activity["items"], json!({"$ref": "#/$defs/activity"}));
     }
@@ -265,7 +265,7 @@ fn chat_activity_bound_matches_the_contract() {
 }
 
 fn manifest() -> Value {
-    serde_json::from_str(include_str!("../../teamarness.package.json")).expect("manifest is JSON")
+    serde_json::from_str(include_str!("../../cloudless.package.json")).expect("manifest is JSON")
 }
 
 // Every Port the Agent uses, Conversations included, is reached through dynamic Agent access
@@ -278,11 +278,11 @@ fn no_consumed_ports_are_declared_and_package_ports_negotiates_two() {
         .as_array()
         .unwrap()
         .iter()
-        .find(|capability| capability["identity"] == "teamarness.package-ports")
+        .find(|capability| capability["identity"] == "cloudless.package-ports")
         .unwrap();
     assert_eq!(
         ports,
-        &json!({"identity":"teamarness.package-ports","major":2,"minMinor":0,"maxMinor":0})
+        &json!({"identity":"cloudless.package-ports","major":2,"minMinor":0,"maxMinor":0})
     );
 }
 
@@ -964,7 +964,7 @@ async fn a_failed_binding_change_does_not_block_later_binding_changes() {
     fixture.harness.shutdown().await.unwrap();
 }
 
-const EXHIBITS: &str = "dev.teamarness.exhibits";
+const EXHIBITS: &str = "team.cloudless.exhibits";
 
 fn host_ports(catalog: &support::HostCatalog, bindings: &FakeBindings) -> ScriptedCapability {
     let catalog = catalog.clone();
@@ -983,7 +983,7 @@ fn host_ports(catalog: &support::HostCatalog, bindings: &FakeBindings) -> Script
 async fn package_switches_use_host_success_pins_and_unavailable_disable_and_never_local_preferences()
  {
     let data = tempfile::tempdir().unwrap();
-    let legacy = br#"{"schemaVersion":1,"enabled":["dev.teamarness.exhibits"]}"#;
+    let legacy = br#"{"schemaVersion":1,"enabled":["team.cloudless.exhibits"]}"#;
     std::fs::write(data.path().join("packages.json"), legacy).unwrap();
     let bindings = stewarded();
     let catalog = support::HostCatalog::providers();
@@ -1142,7 +1142,7 @@ async fn package_enable_requires_observed_major_and_closed_payload() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn host_discovery_lists_unknown_and_retained_selected_major_without_local_grants() {
     let data = tempfile::tempdir().unwrap();
-    let legacy = br#"{"schemaVersion":1,"enabled":["dev.teamarness.exhibits"]}"#;
+    let legacy = br#"{"schemaVersion":1,"enabled":["team.cloudless.exhibits"]}"#;
     std::fs::write(data.path().join("packages.json"), legacy).unwrap();
     let ports = ScriptedCapability::new().calls(|method, request| {
         let _ = (method, request);

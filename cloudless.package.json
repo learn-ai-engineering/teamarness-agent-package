@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "identity": "team.cloudless.agent",
+  "version": "1.0.0",
+  "presentation": {
+    "displayName": "Agent"
+  },
+  "protocol": {
+    "major": 1,
+    "minMinor": 0,
+    "maxMinor": 0
+  },
+  "backends": [
+    {
+      "target": "aarch64-apple-darwin",
+      "path": "backend/cloudless-agent-package-aarch64-apple-darwin",
+      "size": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "path": "backend/cloudless-agent-package-x86_64-unknown-linux-gnu",
+      "size": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  ],
+  "ui": {
+    "entrypoint": {
+      "path": "ui/index.js",
+      "size": 0,
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "assets": [],
+    "views": ["settings"],
+    "contract": {
+      "path": "ui-contract.json",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+  },
+  "capabilities": [
+    {
+      "identity": "cloudless.workspace-context",
+      "major": 1,
+      "minMinor": 0,
+      "maxMinor": 0
+    },
+    {
+      "identity": "cloudless.principals",
+      "major": 1,
+      "minMinor": 0,
+      "maxMinor": 0
+    },
+    {
+      "identity": "cloudless.agent-binding",
+      "major": 1,
+      "minMinor": 0,
+      "maxMinor": 0
+    },
+    {
+      "identity": "cloudless.package-ports",
+      "major": 2,
+      "minMinor": 0,
+      "maxMinor": 0
+    }
+  ],
+  "extensions": {
+    "team.cloudless.build": {
+      "generatedFields": [
+        "backends.0.size",
+        "backends.0.sha256",
+        "ui.entrypoint.size",
+        "ui.entrypoint.sha256",
+        "ui.contract.sha256"
+      ]
+    }
+  }
+}

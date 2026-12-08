@@ -1,14 +1,14 @@
 //! External Host metadata/selection fixture. Production Catalog/access/tools are never replaced.
 #![allow(dead_code)]
 use base64::{Engine as _, engine::general_purpose::STANDARD};
+use cloudless_package_sdk::BackendError;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use teamarness_package_sdk::BackendError;
 
-pub const CONVERSATIONS: &str = "dev.teamarness.conversations";
-pub const EXHIBITS: &str = "dev.teamarness.exhibits";
+pub const CONVERSATIONS: &str = "team.cloudless.conversations";
+pub const EXHIBITS: &str = "team.cloudless.exhibits";
 pub const UNKNOWN: &str = "com.example.survey";
 
 #[derive(Clone, Default)]
@@ -34,9 +34,9 @@ pub fn unknown_document() -> Value {
 /// Compile through the public SDK, then use the actual canonical projection and validators.
 /// The returned bytes are the external Host metadata fixture, not an Agent Catalog substitute.
 pub async fn project_document(document: Value) -> Value {
-    use teamarness_package_sdk::ports::{PortAccess, PortClient};
-    use teamarness_package_sdk::testing::{HarnessBuilder, ScriptedCapability};
-    use teamarness_package_sdk::{Empty, Router};
+    use cloudless_package_sdk::ports::{PortAccess, PortClient};
+    use cloudless_package_sdk::testing::{HarnessBuilder, ScriptedCapability};
+    use cloudless_package_sdk::{Empty, Router};
 
     let identity = document["contracts"][0]["identity"]
         .as_str()
@@ -86,7 +86,7 @@ pub async fn project_document(document: Value) -> Value {
     let mut harness = HarnessBuilder::new(router.into_backend())
         .data_directory(data.path())
         .capability(
-            "teamarness.package-ports",
+            "cloudless.package-ports",
             ScriptedCapability::new()
                 .calls(move |method, payload| fixture.handle(method, &payload).unwrap()),
         )

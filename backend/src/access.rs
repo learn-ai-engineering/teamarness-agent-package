@@ -3,11 +3,11 @@
 //! Production turns load complete Host metadata through `usable_now`; a snapshot is not a grant.
 //! The pure legacy catalog helpers below remain only as fixture regressions.
 
+use cloudless_package_sdk::BackendError;
+use cloudless_package_sdk::ports::PortClient;
 use serde::Serialize;
 #[cfg(test)]
 use serde_json::Value;
-use teamarness_package_sdk::BackendError;
-use teamarness_package_sdk::ports::PortClient;
 
 use crate::catalog::alias;
 #[cfg(test)]
@@ -20,8 +20,8 @@ use crate::tools::UsableContract;
 /// whose arguments would cross its message bound before it runs, and an oversized result reaches
 /// the model as a coded error (`crate::turn`).
 pub const WITHHELD: [(&str, &str); 2] = [
-    ("dev.teamarness.conversations", "message.post"),
-    ("dev.teamarness.documents", "comment.add"),
+    ("team.cloudless.conversations", "message.post"),
+    ("team.cloudless.documents", "comment.add"),
 ];
 
 /// The contracts the Host reports available, by identity and major.
@@ -93,7 +93,7 @@ pub struct PackageView {
 }
 
 /// A contract's display name: the title-cased last identity segment
-/// (`dev.teamarness.exhibits` → `Exhibits`, `com.example.field-notes` → `Field Notes`).
+/// (`team.cloudless.exhibits` → `Exhibits`, `com.example.field-notes` → `Field Notes`).
 #[must_use]
 pub fn display_name(identity: &str) -> String {
     alias(identity)
@@ -235,7 +235,7 @@ mod tests {
     fn fixture() -> Vec<CatalogContract> {
         vec![
             contract(
-                "dev.teamarness.conversations",
+                "team.cloudless.conversations",
                 true,
                 &[
                     ("message.post", PortKind::Command),
@@ -295,13 +295,13 @@ mod tests {
     fn usable_requires_guide_declared_available_enabled() {
         let catalog = fixture();
         let availability = Availability::parse(&answer(&[
-            ("dev.teamarness.conversations", 1, true),
+            ("team.cloudless.conversations", 1, true),
             ("com.example.guided", 1, true),
             ("com.example.unguided", 1, true),
             ("com.example.offline", 1, false),
         ]));
         let everything = all(&[
-            "dev.teamarness.conversations",
+            "team.cloudless.conversations",
             "com.example.guided",
             "com.example.unguided",
             "com.example.offline",
@@ -309,7 +309,7 @@ mod tests {
         ]);
         assert_eq!(
             identities(&usable(&catalog, &availability, &everything)),
-            ["dev.teamarness.conversations", "com.example.guided"]
+            ["team.cloudless.conversations", "com.example.guided"]
         );
         // Not enabled → not usable.
         assert_eq!(
@@ -354,11 +354,11 @@ mod tests {
     fn message_post_is_withheld() {
         let catalog = fixture();
         let availability =
-            Availability::parse(&answer(&[("dev.teamarness.conversations", 1, true)]));
+            Availability::parse(&answer(&[("team.cloudless.conversations", 1, true)]));
         let usable = usable(
             &catalog,
             &availability,
-            &all(&["dev.teamarness.conversations"]),
+            &all(&["team.cloudless.conversations"]),
         );
         let ports: Vec<&str> = usable[0]
             .ports
@@ -368,21 +368,21 @@ mod tests {
         assert_eq!(ports, ["message.list", GUIDE_PORT]);
         assert_eq!(
             usable[0].description,
-            "dev.teamarness.conversations contract"
+            "team.cloudless.conversations contract"
         );
     }
 
     #[test]
     fn comment_add_is_withheld() {
         // The harness adds the reply Comment itself; the model may read threads but never add.
-        assert!(is_withheld("dev.teamarness.documents", "comment.add"));
-        assert!(!is_withheld("dev.teamarness.documents", "comment.thread"));
-        assert!(!is_withheld("dev.teamarness.documents", "document.revise"));
+        assert!(is_withheld("team.cloudless.documents", "comment.add"));
+        assert!(!is_withheld("team.cloudless.documents", "comment.thread"));
+        assert!(!is_withheld("team.cloudless.documents", "document.revise"));
     }
 
     #[test]
     fn file_transfer_ports_are_offered() {
-        const EXHIBITS: &str = "dev.teamarness.exhibits";
+        const EXHIBITS: &str = "team.cloudless.exhibits";
         let catalog = BundledCatalog::get();
         let bundled: Vec<&str> = catalog
             .contracts()
@@ -434,7 +434,7 @@ mod tests {
             rows,
             [
                 (
-                    "dev.teamarness.conversations",
+                    "team.cloudless.conversations",
                     "Conversations",
                     false,
                     false
@@ -454,12 +454,12 @@ mod tests {
         assert_eq!(
             bundled,
             [PackageView {
-                contract: "dev.teamarness.exhibits".into(),
+                contract: "team.cloudless.exhibits".into(),
                 name: "Exhibits".into(),
                 description: BundledCatalog::get()
                     .contracts()
                     .iter()
-                    .find(|contract| contract.identity == "dev.teamarness.exhibits")
+                    .find(|contract| contract.identity == "team.cloudless.exhibits")
                     .unwrap()
                     .description
                     .clone(),
@@ -473,10 +473,10 @@ mod tests {
 
     #[test]
     fn display_names_title_case_the_last_segment() {
-        assert_eq!(display_name("dev.teamarness.exhibits"), "Exhibits");
+        assert_eq!(display_name("team.cloudless.exhibits"), "Exhibits");
         assert_eq!(display_name("com.example.field-notes"), "Field Notes");
         assert_eq!(display_name("com.example.field_notes"), "Field Notes");
         assert_eq!(display_name("plain"), "Plain");
-        assert_eq!(alias("dev.teamarness.exhibits"), "exhibits");
+        assert_eq!(alias("team.cloudless.exhibits"), "exhibits");
     }
 }

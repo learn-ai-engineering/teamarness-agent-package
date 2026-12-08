@@ -65,8 +65,8 @@
       } }
   },
   "contracts": [{
-    "identity": "dev.teamarness.exhibits", "major": 1, "minor": 3,
-    "description": "Author Exhibits: static multi-page websites (HTML, CSS, JavaScript, images, media, WebAssembly) that a Person views inside Teamarness. Store each file (file.write for text, file.put for binary), then create or replace a Draft that names them; read text back with file.text. Call runtime.guide first.",
+    "identity": "team.cloudless.exhibits", "major": 1, "minor": 3,
+    "description": "Author Exhibits: static multi-page websites (HTML, CSS, JavaScript, images, media, WebAssembly) that a Person views inside Cloudless. Store each file (file.write for text, file.put for binary), then create or replace a Draft that names them; read text back with file.text. Call runtime.guide first.",
     "ports": [
       {"name":"snapshot.status","kind":"query","description":"Passively query bounded aggregate content availability. No fetch or ownership change. unavailable means the current peer search found no holder; failed means storage, integrity or capacity failure, not permanent loss.","request":{"$ref":"#/$defs/snapshotRequest"},"response":{"$ref":"#/$defs/contentStatus"}},
       {"name":"snapshot.archive","kind":"command","description":"Archive/unarchive one Snapshot as the Host-derived Person or bound Agent. Use a new operationId per deliberate action; exact retries preserve bytes and identity. Pending/admitted is unresolved, not completion. Archive never fetches or evicts content.","request":{"$ref":"#/$defs/archiveRequest"},"response":{"$ref":"#/$defs/operationStatus"}},

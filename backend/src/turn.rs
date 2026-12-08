@@ -19,8 +19,8 @@ use std::collections::VecDeque;
 use std::future::Future;
 use std::time::Duration;
 
+use cloudless_package_sdk::CancellationToken;
 use serde::{Deserialize, Serialize};
-use teamarness_package_sdk::CancellationToken;
 
 pub use crate::model::{Assistant, ChatMessage, ModelFailure, ToolCall, ToolDefinition};
 

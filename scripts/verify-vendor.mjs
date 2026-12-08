@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Fails when a vendored SDK file has been edited.
 //
-// The vendored trees are a copy of one Teamarness checkout, recorded in `teamarness-authoring.json`
+// The vendored trees are a copy of one Cloudless checkout, recorded in `cloudless-authoring.json`
 // by digest. Editing one is how a project silently stops matching the SDK it says it uses, so the
 // project's own tests check it.
 
@@ -14,14 +14,14 @@ import { VENDOR_TREES, vendorTreeDigest } from "./vendor-digest.mjs";
 
 const projectRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
-const provenance = JSON.parse(await readFile(join(projectRoot, "teamarness-authoring.json"), "utf8"));
+const provenance = JSON.parse(await readFile(join(projectRoot, "cloudless-authoring.json"), "utf8"));
 const recorded = provenance.vendorDigests ?? {};
 
 let matched = true;
 for (const tree of VENDOR_TREES) {
-  const actual = await vendorTreeDigest(join(projectRoot, "vendor/teamarness", tree));
+  const actual = await vendorTreeDigest(join(projectRoot, "vendor/cloudless", tree));
   if (recorded[tree] !== actual) {
-    process.stderr.write(`vendored ${tree} differs from teamarness-authoring.json\n`);
+    process.stderr.write(`vendored ${tree} differs from cloudless-authoring.json\n`);
     matched = false;
   }
 }

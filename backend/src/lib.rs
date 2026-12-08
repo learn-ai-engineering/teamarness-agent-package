@@ -1,7 +1,7 @@
 #![forbid(unsafe_code)]
 
 //! The Agent Package Backend: Package-owned settings and key, the Agent Binding held by Core and
-//! read through `teamarness.agent-binding`, the status its UI shows, and the reply harness
+//! read through `cloudless.agent-binding`, the status its UI shows, and the reply harness
 //! ([`harness`]) with its model client ([`model`]) that runs while the status is in the ready
 //! family, the Steward's direct [`chat`] with the same model, and the Steward's Package
 //! selections held by the Host, which [`access`] combines with complete live [`catalog`] metadata.
@@ -26,16 +26,16 @@ pub mod turn;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
-use teamarness_package_sdk::capabilities::agent_binding::{
+use cloudless_package_sdk::capabilities::agent_binding::{
     AgentBinding, AgentCandidate, BoundAgent,
 };
-use teamarness_package_sdk::capabilities::principals::Principals;
-use teamarness_package_sdk::ports::PortClient;
-use teamarness_package_sdk::{
+use cloudless_package_sdk::capabilities::principals::Principals;
+use cloudless_package_sdk::ports::PortClient;
+use cloudless_package_sdk::{
     BackendError, CancellationToken, Context, Empty, EventSubscription, Router, event_channel,
 };
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
 use tokio::sync::watch;
 
 use access::PackageView;
@@ -188,7 +188,7 @@ impl AgentActive {
     /// Read metadata on the blocking pool, not the async lifecycle worker.
     async fn configured(&self, cancellation: &CancellationToken) -> Result<bool, BackendError> {
         let settings = self.settings.clone();
-        teamarness_package_sdk::blocking(cancellation, move |cancel| {
+        cloudless_package_sdk::blocking(cancellation, move |cancel| {
             if cancel.is_cancelled() {
                 return Err(storage_failed());
             }
@@ -297,7 +297,7 @@ impl AgentActive {
         cancellation: &CancellationToken,
     ) -> Result<Option<ChatConfig>, BackendError> {
         let settings = self.settings.clone();
-        teamarness_package_sdk::blocking(cancellation, move |cancel| {
+        cloudless_package_sdk::blocking(cancellation, move |cancel| {
             if cancel.is_cancelled() {
                 return Err(storage_failed());
             }
@@ -694,7 +694,7 @@ pub fn router() -> Router<AgentActive> {
         async move {
             let directory = initialization.data_directory().path().to_owned();
             let (store, progress, configured) =
-                teamarness_package_sdk::blocking(&cancellation, move |cancel| {
+                cloudless_package_sdk::blocking(&cancellation, move |cancel| {
                     if cancel.is_cancelled() {
                         return Err(storage_failed());
                     }
@@ -709,7 +709,7 @@ pub fn router() -> Router<AgentActive> {
             let principals = Principals::from_initialization(&initialization, capabilities.clone())
                 .map_err(|cause| capability_error(&cause))?;
             let ports = initialization
-                .capability("teamarness.package-ports")
+                .capability("cloudless.package-ports")
                 .map(|grant| PortClient::new(capabilities.clone(), grant.grant.clone()));
             let agent = binding
                 .current()

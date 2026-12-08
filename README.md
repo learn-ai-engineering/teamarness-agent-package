@@ -1,10 +1,10 @@
-# Agent — Personal Teamarness Package
+# Agent — Personal Cloudless Package
 
-Runs a stewarded Workspace Agent against an OpenAI-compatible completion endpoint. Replies when its current name is addressed as a whole word, optionally prefixed with `@`, in a Conversations Message or a Documents Comment. Conversations and Documents participation each require a binding and explicit Host enablement; signing authority stays in Teamarness Core.
+Runs a stewarded Workspace Agent against an OpenAI-compatible completion endpoint. Replies when its current name is addressed as a whole word, optionally prefixed with `@`, in a Conversations Message or a Documents Comment. Conversations and Documents participation each require a binding and explicit Host enablement; signing authority stays in Cloudless Core.
 
 ## Build
 
-Requires Node/npm and Rust 1.96 or later. SDK, protocol and admission-validator source are vendored; no Teamarness checkout is needed to build.
+Requires Node/npm and Rust 1.96 or later. SDK, protocol and admission-validator source are vendored; no Cloudless checkout is needed to build.
 
 Supported Backend targets:
 
@@ -15,7 +15,7 @@ Supported Backend targets:
 
 On Linux, also install a C toolchain (`build-essential` on Ubuntu), which the `ring` TLS dependency needs to compile. The Backend reads the system CA certificates (`ca-certificates`) when it connects to an HTTPS model endpoint.
 
-The two Backends ship slightly different third-party Rust crates, all permissively licensed. The Linux Backend adds `linux-raw-sys` (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), `openssl-probe` (MIT OR Apache-2.0) and `rustls-native-certs` (Apache-2.0 OR ISC OR MIT). The macOS Backend instead includes `core-foundation`, `core-foundation-sys`, `security-framework` and `security-framework-sys` (all MIT OR Apache-2.0). To see the full set for a target, run `cargo tree -p teamarness-agent-package -e normal --target <triple>`.
+The two Backends ship slightly different third-party Rust crates, all permissively licensed. The Linux Backend adds `linux-raw-sys` (Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT), `openssl-probe` (MIT OR Apache-2.0) and `rustls-native-certs` (Apache-2.0 OR ISC OR MIT). The macOS Backend instead includes `core-foundation`, `core-foundation-sys`, `security-framework` and `security-framework-sys` (all MIT OR Apache-2.0). To see the full set for a target, run `cargo tree -p cloudless-agent-package -e normal --target <triple>`.
 
 ```sh
 npm ci
@@ -24,17 +24,17 @@ npm run build
 
 The build is native only. It builds for the target that `rustc -vV` reports as its host, and the Package Directory declares only that target's Backend. `npm run build -- --target <triple>` confirms the target: it refuses any other target, or any other argument, with exit status 2 before it runs Cargo or changes `dist/`. Cargo always builds with that explicit `--target`, and the Package takes the Backend from `<triple>/release/` inside Cargo's target directory (`target/` unless `CARGO_TARGET_DIR` or `build.target-dir` says otherwise), so a Cargo `build.target` setting cannot leave a stale binary in its place. Cross-compilation is not supported, so build each target on its own machine.
 
-Output: `dist/dev.teamarness.agent/`. The build writes artifact sizes/digests and validates the final directory, including a Backend smoke launch. Do not edit built files. `npm run typecheck`, `npm run lint`, and `npm test` provide the complete project checks. Keep both lockfiles committed. `npm run check:vendor` verifies SDK provenance. `npm run check:catalog` verifies historical Provider fixtures; both run as part of `npm test`.
+Output: `dist/team.cloudless.agent/`. The build writes artifact sizes/digests and validates the final directory, including a Backend smoke launch. Do not edit built files. `npm run typecheck`, `npm run lint`, and `npm test` provide the complete project checks. Keep both lockfiles committed. `npm run check:vendor` verifies SDK provenance. `npm run check:catalog` verifies historical Provider fixtures; both run as part of `npm test`.
 
 ## Run headless
 
-To run the Agent on a headless Teamarness Host, follow [Run the Agent on a headless Teamarness Host](docs/headless-onboarding.md). It covers building and copying the Package, then `agent-setup`: one answers file per Workspace installs the Package and configures the Agent, and is safe to rerun. Manual steps and updating are covered too.
+To run the Agent on a headless Cloudless Host, follow [Run the Agent on a headless Cloudless Host](docs/headless-onboarding.md). It covers building and copying the Package, then `agent-setup`: one answers file per Workspace installs the Package and configures the Agent, and is safe to rerun. Manual steps and updating are covered too.
 
 ## Register and configure
 
-1. Start the desired Teamarness profile once, then stop it.
-2. Add a local registration to `<app-data>/packages/registrations.v1.json`, using the canonical absolute path to `dist/dev.teamarness.agent/`, expected identity `dev.teamarness.agent`, and the explicit native trust acknowledgement documented by Teamarness's `docs/local-package-registration.md`. Preserve existing registrations. Use directory mode 700 and file mode 600; no symlinks.
-3. Restart Teamarness. Agent appears under **Personal Packages**.
+1. Start the desired Cloudless profile once, then stop it.
+2. Add a local registration to `<app-data>/packages/registrations.v1.json`, using the canonical absolute path to `dist/team.cloudless.agent/`, expected identity `team.cloudless.agent`, and the explicit native trust acknowledgement documented by Cloudless's `docs/local-package-registration.md`. Preserve existing registrations. Use directory mode 700 and file mode 600; no symlinks.
+3. Restart Cloudless. Agent appears under **Personal Packages**.
 4. In a Workspace, open the Agent's Package page and its **Configuration** tab. Choose an Agent you steward on this Installation, set its completion endpoint/model/instructions, and store its API key there.
 5. Open the Agent itself to talk to the configured model directly; its main view is the chat. A right **Agent** panel shows the status, the configured model (with **Open Configuration** when the Shell offers it) and the Package switches. The panel collapses to a strip, resizes by pointer or arrow keys, and its layout survives a Package switch through `agent.view.get`/`agent.view.set`, held in the Backend's memory only (at most 16 panels, width at most 4096 px). The Agent reports no Current Resource, so the Shell's **Copy link** copies the Agent's root address. The chat needs the endpoint, model and key but no binding; it is never posted to a Channel. The Backend keeps the transcript in memory only (up to 64 entries); a Backend restart clears it. `agent.chat.send` returns at once and the reply arrives through `agent.chat.changes`, because a completion can outlast the Host's 30 s UI request deadline. Every chat view carries a `revision` that rises with each change, and the UI keeps the higher one, so a turn that fails before the send answers still shows its error and clears **responding** at once. Chat entries render a small, sanitized Markdown subset (a copy of the Conversations renderer: no raw HTML, no images, only safe link schemes). The unsent message survives a Package switch: the UI saves it 150 ms after typing settles through `agent.chat.draft.get`/`agent.chat.draft.set`, and the Backend holds it in memory only (at most 32 KiB), so a Backend restart forgets it. A successful send clears it; a failed send and **Clear conversation** keep it.
 
@@ -42,7 +42,7 @@ To run the Agent on a headless Teamarness Host, follow [Run the Agent on a headl
 
 Rebuild and restart after code changes; no hot reload. Each Installation has separate configuration. Personal installation does not share keys or grant extra Workspace authority. The Backend has the current OS user's native authority and sends Channel context and Comment threads to the configured model endpoint.
 
-Changing only the source from bundled to local preserves the existing data-directory identity. Keep `dev.teamarness.agent` unchanged and leave the existing profile data in place. Do not copy/read/reset keys or application databases to perform this extraction.
+Changing only the source from bundled to local preserves the existing data-directory identity. Keep `team.cloudless.agent` unchanged and leave the existing profile data in place. Do not copy/read/reset keys or application databases to perform this extraction.
 
 ## Package tools
 
@@ -62,7 +62,7 @@ The chat and Channel replies can use other installed Packages through Package Po
 
 With Documents 1.3 or later enabled, the Agent also follows Documents Comments, using the same mention, exactly-once and post-once rules as Channel replies.
 
-- **Feed.** The Agent subscribes to `comments.changed` only while Documents is usable for it, by the same check as its tools. It reads the Workspace-wide `comment.changes` feed after the revision it saved under `dev.teamarness.documents#comments` in `progress.json`. The first start saves the head without acting. A pending Comment is read again from the same revision. When Documents answers `resyncRequired`, the Agent saves the new epoch and head without acting on earlier Comments.
+- **Feed.** The Agent subscribes to `comments.changed` only while Documents is usable for it, by the same check as its tools. It reads the Workspace-wide `comment.changes` feed after the revision it saved under `team.cloudless.documents#comments` in `progress.json`. The first start saves the head without acting. A pending Comment is read again from the same revision. When Documents answers `resyncRequired`, the Agent saves the new epoch and head without acting on earlier Comments.
 - **Triggers.** A new Comment triggers a reply when a Person wrote it and it mentions the Agent's name. Comments by the Agent itself, by another Agent or by an unknown key, and resolve or reopen changes, never trigger. Each Document has one reply in flight. One cursor covers the whole Workspace, so a second mention on a Document that is still replying holds later mentions on every Document until that reply ends (DELTA-020 in the Host). The trigger is saved before the model call and never retried.
 - **Prompt.** The model gets the Document's title and id, the quoted excerpt (the triggering Comment's, or else its thread root's), the whole thread with author labels and the mentioning Comment marked, and the request. The harness does not read the Document; the model reads it with `document.markdown` and edits it with `document.revise`.
 - **Reply.** After a completed turn, the harness adds the final text once with `comment.add` as a reply under the triggering Comment, cut to 32 KiB. A failed turn adds nothing and the status shows its code. Nothing is resolved automatically.
@@ -107,17 +107,17 @@ node /path/to/Host/scripts/create-package.mjs --vendor-report "$PWD"
 npm run check:vendor
 ```
 
-The refresh refuses another revision or a dirty Host. It does not patch vendor implementation. After a refresh, set the exact `@teamarness/package-ui-sdk` pin in `ui/package.json` to the vendored version and update `package-lock.json` (`npm install --package-lock-only --ignore-scripts`). Builds remain independent of the Host checkout. The SDK's new contract/sha2 dependencies are recorded in `Cargo.lock`; model/network dependencies are unchanged.
+The refresh refuses another revision or a dirty Host. It does not patch vendor implementation. After a refresh, set the exact `@cloudless/package-ui-sdk` pin in `ui/package.json` to the vendored version and update `package-lock.json` (`npm install --package-lock-only --ignore-scripts`). Builds remain independent of the Host checkout. The SDK's new contract/sha2 dependencies are recorded in `Cargo.lock`; model/network dependencies are unchanged.
 
 `backend/catalog/` retains historical verbatim Provider schemas, with their original provenance and digest gate. They test existing policy and tool-schema behavior, not runtime discovery. The manifest declares no consumed Ports: every call, including the reply harness's Conversations reads, subscription and posts, uses dynamic Agent access gated by the Steward's enablement (ADR 0035). Refreshing fixtures is separate from Host discovery and must preserve their tests and provenance.
 
-## Optional Teamarness integration qualification
+## Optional Cloudless integration qualification
 
-From a compatible Teamarness checkout, after a fresh build of this project:
+From a compatible Cloudless checkout, after a fresh build of this project:
 
 ```sh
-TEAMARNESS_AGENT_PACKAGE_DIR=/absolute/path/to/agent/dist/dev.teamarness.agent \
-  cargo test -p teamarness-system-tests --test agent_reply_flow --locked -- --ignored
+CLOUDLESS_AGENT_PACKAGE_DIR=/absolute/path/to/agent/dist/team.cloudless.agent \
+  cargo test -p cloudless-system-tests --test agent_reply_flow --locked -- --ignored
 ```
 
 Run the complete external target, including real Host admission/initialization, explicit Conversations enablement, attribution, cancellation, and at-most-once behavior. Also qualify an unknown Provider through real discovery and a scripted loopback model. The linked integration workstream owns these downstream tests. No local scripted-capability test substitutes for real Host authority.
@@ -126,9 +126,9 @@ Canonical `HarnessBuilder` currently initializes scripted capabilities at major 
 
 ## Provenance and verification
 
-Product source/tests/contracts were extracted without behavioral changes from Teamarness commit `c9304d0` on `don-smith/agent_package`. `teamarness-authoring.json` records the current generated SDK snapshot. The Agent identity and settings/key/progress formats remain unchanged. This integration migrates package-ports to 2.0 and extends only the Packages UI operations with offered/enabled majors.
+Product source/tests/contracts were extracted without behavioral changes from Cloudless commit `c9304d0` on `don-smith/agent_package`. `cloudless-authoring.json` records the current generated SDK snapshot. The Agent identity and settings/key/progress formats remain unchanged. This integration migrates package-ports to 2.0 and extends only the Packages UI operations with offered/enabled majors.
 
-Bounded cleanup resolves the following findings. Consolidated verification and independent review passed for Backend/test source `ed3c016`, then passed again against merged Teamarness Host `a67f3c4` with the unchanged Agent distribution:
+Bounded cleanup resolves the following findings. Consolidated verification and independent review passed for Backend/test source `ed3c016`, then passed again against merged Cloudless Host `a67f3c4` with the unchanged Agent distribution:
 
 - CR-002 / CR-009: binding/readiness transitions serialize. Binding changes stop affected reply and Package-tool chat work before publishing another Agent. Independent no-tools chat does not depend on binding.
 - At-most-once limit: triggers settle before the reply attempt. A failed or uncertain post is never replayed. The current Host preserves the authorization-time actor of earlier commands; disable or rebind does not retract already-authorized work. No dispatch fence is added, and uncertainty is never reported as certain failure. Real queued-command attribution is a downstream Host qualification requirement.
@@ -137,10 +137,10 @@ Bounded cleanup resolves the following findings. Consolidated verification and i
 - CR-006: successful complete settings/key changes clear stale errors while preserving replies still active in another Channel.
 - CR-008: status mutation and watch publication share one lock, preserving their order.
 - SM-003: progress open/advance and key reads already use SDK blocking work; remaining activation/resume key metadata checks now do too. Storage formats and at-most-once revision settlement are unchanged.
-- SM-002: Teamarness Packages R14 now conditions its local-Installation check on Person actors and references the existing Agent-authority rule.
+- SM-002: Cloudless Packages R14 now conditions its local-Installation check on Person actors and references the existing Agent-authority rule.
 
 The `agent-package` workstream records the passing consolidated review and validation at `verify/20261024T080059Z_agent-package-{review,validation}.md` and passing merged-Host qualification at `verify/20261024T092503Z_post-merge-{review,validation}.md`. Those historical checks passed on their recorded source, not this migration. Extraction alone did not resolve the findings; the later code corrections and review did. The canonical SDK refresh and current local checks are recorded separately for this migration.
 
 The developer observed real-endpoint replies, Personal Package discovery, retained configuration after restart, and an offline-addressed reply visible at first inspection after the Steward returned. This is limited manual evidence, not exhaustive desktop coverage or measured latency. It was not repeated after the Host merge. Local verification does not authorize source push, remote creation, or publication.
 
-Key-at-rest protection beyond file mode `0600`, streaming, Documents guidance/tools, file uploads through Package tools, scheduled posts, supported SDK publication, and stronger Package isolation need separate Scopes. The Teamarness roadmap owns those follow-ups. Incoming Teamarness Documents limitations and its record-log JSON authoring-schema mismatch remain separate upstream debt, not cleared by Agent qualification.
+Key-at-rest protection beyond file mode `0600`, streaming, Documents guidance/tools, file uploads through Package tools, scheduled posts, supported SDK publication, and stronger Package isolation need separate Scopes. The Cloudless roadmap owns those follow-ups. Incoming Cloudless Documents limitations and its record-log JSON authoring-schema mismatch remain separate upstream debt, not cleared by Agent qualification.
